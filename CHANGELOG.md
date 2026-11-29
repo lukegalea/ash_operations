@@ -24,6 +24,8 @@
   `provider_code` `"invalid_path_param:<name>"`, `"invalid_query_param:<name>"` or
   `"invalid_part:<name>"` (the declared name, never the value). `AshOperations.Request.build/2`
   returns `{:error, {code, message}}` for it (was `{:error, message}`).
+- `param`: `explode: false` on a type that is not `{:array, type}` fails compilation. A string
+  joined by the caller would bypass the separator check; Ash refuses a string for a list type.
 - `operation`: a `max_attempts` option that takes the place of the transport's for that operation.
   `max_attempts 1` sends once and never waits, for a caller holding a lock or a person's request.
 - `AshOperations.Webhook.Provider`: an optional `payload_shape/0` (`:object`, the default, or

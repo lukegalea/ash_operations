@@ -91,7 +91,8 @@ defmodule AshOperations do
         cannot be told apart from the separator, so the call is refused and
         nothing is sent: the action fails with reason `:bad_request` and
         `provider_code` `"invalid_query_param:<name>"`. `explode: false` on
-        any other location fails compilation.
+        any other location, or on a type that is not `{:array, type}`, fails
+        compilation.
         """
       ],
       allow_nil?: [type: :boolean, default: true, doc: "Whether the argument may be omitted."],

@@ -16,9 +16,9 @@ declaring anything.
 - Declare `param :x, :type, as: "providerName"` when the wire name differs from the argument name.
 - A list-valued query param repeats its key (`?ids=a&ids=b`). When the provider's spec says
   `style: form, explode: false`, declare `param :ids, {:array, :string}, explode: false` to send
-  one comma-joined value (`?ids=a,b`). A call whose list has an element containing a comma is
-  refused (reason `:bad_request`, `provider_code` `invalid_query_param:<name>`) and nothing is
-  sent.
+  one comma-joined value (`?ids=a,b`). The param must be a list type; never join the list
+  yourself. A call whose list has an element containing a comma is refused (reason
+  `:bad_request`, `provider_code` `invalid_query_param:<name>`) and nothing is sent.
 - An `in: :context` param never goes on the wire: the transport reads it from
   `meta.call.context_params` (to choose a per-call URL or credential).
 - Use `response :binary` for downloads and `response :none` when the body is not wanted.

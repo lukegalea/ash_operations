@@ -184,6 +184,16 @@ defmodule AshOperations.DeclarationTest do
              """)
   end
 
+  test "explode: false needs a list type" do
+    compile("", """
+    operation :list, :get, "/x" do
+      #{@documented}
+      param :ids, :string, explode: false
+    end
+    """)
+    |> assert_refused("needs a list type")
+  end
+
   test "without a spec every operation cites its documentation" do
     compile("", """
     operation :list, :get, "/x" do

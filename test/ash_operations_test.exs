@@ -121,10 +121,13 @@ defmodule AshOperationsTest do
       assert {:error, ^refused} = Request.build(operation, %{tags: ["a", "b,c"]})
       # The check is on the wire string, whatever the element was.
       assert {:error, ^refused} = Request.build(operation, %{tags: [:"a,b"]})
-      # A value that is not a list has no elements to confuse.
-      assert {:ok, %{query: [{"tags", "a,b"}]}} = Request.build(operation, %{tags: "a,b"})
 
       counter = counting_stub(fn conn, _ -> json(conn, 200, ~s({"data":[]})) end)
+
+      # `explode: false` is declared on list types only, so a string joined by the
+      # caller is refused when the argument is cast and never reaches the builder.
+      assert {:error, %Ash.Error.Invalid{}} =
+               Widgets.list_widgets(%{tags: "a,b"}, authorize?: false)
 
       assert {:error, error} = Widgets.list_widgets(%{tags: ["a,b"]}, authorize?: false)
 
