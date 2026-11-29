@@ -25,7 +25,9 @@ defmodule AshOperations.Http do
       sends to an address it vetted itself sets `false`: a followed redirect would
       reach an address nobody vetted, with the same body. An unfollowed 3xx fails
       with reason `:bad_request` and its `status`;
-    * `:req_options` — merged last; tests pass `plug: {Req.Test, Module}`;
+    * `:req_options` — merged last; tests pass `plug: {Req.Test, Module}`. Not
+      `params:`: `Req` would decode and re-encode the whole query, and an
+      `explode: false` list's comma with it;
     * `:max_attempts` (3), `:max_delay_ms` (10_000), `:base_backoff_ms` (500),
       `:sleep` (a 1-arity fun; default `Process.sleep/1`). An operation's own
       `max_attempts` takes the place of the transport's.
@@ -54,6 +56,10 @@ defmodule AshOperations.Http do
   returns extra headers. A JSON body is encoded here, once, so the signature covers
   the bytes on the wire. A multipart body is encoded by `Req`, so `sign/3` receives
   `nil` for one. It is called once per call, and its headers go on every attempt.
+
+  The query string is written here, each name and value form-encoded as `Req`'s
+  `params:` would, and an `explode: false` list's elements joined by a comma
+  that is not encoded (`?ids=a,b`).
 
   This module holds the only `Req` call on the operations path. Retrying
   follows `AshOperations.Retry`. JSON is decoded with
@@ -182,9 +188,8 @@ defmodule AshOperations.Http do
 
     [
       base_url: Map.fetch!(config, :base_url),
-      url: request.path,
+      url: url(request),
       method: request.method,
-      params: request.query,
       headers: headers ++ signature(transport, bytes, meta, config),
       retry: false,
       redirect: Map.get(config, :redirect, true),
@@ -196,6 +201,25 @@ defmodule AshOperations.Http do
     |> Req.new()
     |> Req.merge(Map.get(config, :req_options, []))
   end
+
+  # Not `Req`'s `params:`: it decodes and re-encodes the whole query, which would
+  # encode an `explode: false` list's separating comma. Every other pair is encoded
+  # as `params:` encodes it (`URI.encode_query/1`), so its bytes are unchanged.
+  defp url(%{path: path, query: []}), do: path
+
+  defp url(%{path: path, query: query}) do
+    query_string =
+      Enum.map_join(query, "&", fn {name, value} ->
+        URI.encode_www_form(name) <> "=" <> query_value(value)
+      end)
+
+    path |> URI.parse() |> URI.append_query(query_string) |> URI.to_string()
+  end
+
+  defp query_value(values) when is_list(values),
+    do: Enum.map_join(values, ",", &URI.encode_www_form/1)
+
+  defp query_value(value), do: URI.encode_www_form(value)
 
   defp put_auth(opts, {:bearer, token}), do: Keyword.put(opts, :auth, {:bearer, token})
   defp put_auth(opts, nil), do: opts

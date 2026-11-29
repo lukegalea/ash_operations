@@ -89,11 +89,12 @@ defmodule AshOperations do
         For an `in: :query` param with a list value. `true` repeats the key once
         per element (`?ids=a&ids=b`, OpenAPI `style: form, explode: true`).
         `false` sends one value, the elements joined with commas (`?ids=a,b`,
-        `style: form, explode: false`). An element that itself holds a comma
-        cannot be told apart from the separator, so the call is refused and
-        nothing is sent: the action fails with reason `:bad_request` and
-        `provider_code` `"invalid_query_param:<name>"`. `explode: false` on
-        any other location, or on a type that is not `{:array, type}`, fails
+        `style: form, explode: false`); each element is encoded, the commas
+        between them are not. An element that itself holds a comma cannot be
+        told apart from the separator, so the call is refused and nothing is
+        sent: the action fails with reason `:bad_request` and `provider_code`
+        `"invalid_query_param:<name>"`. `explode: false` on any other
+        location, or on a type that is not `{:array, type}`, fails
         compilation.
         """
       ],

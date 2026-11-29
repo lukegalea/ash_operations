@@ -30,6 +30,14 @@
   `provider_code` `"invalid_path_param:<name>"`, `"invalid_query_param:<name>"` or
   `"invalid_part:<name>"` (the declared name, never the value). `AshOperations.Request.build/2`
   returns `{:error, {code, message}}` for it (was `{:error, message}`).
+- `param`: with `explode: false`, the comma between a list's elements goes out unencoded
+  (`?ids=a,b`, as OpenAPI serializes `style: form, explode: false`); it went out as `%2C`, which a
+  provider that splits the raw query on the comma reads as one element. Each element is still
+  encoded. `AshOperations.Http` now writes the query string itself rather than through `Req`'s
+  `params:`, which decodes and re-encodes the whole query; every other param's bytes are
+  unchanged. `AshOperations.Transport.request()`'s query value may now be a list of strings, only
+  for an `explode: false` param: a transport that implements `AshOperations.Transport` itself
+  joins it with a literal comma.
 - `param`: `explode: false` on a type that is not `{:array, type}` fails compilation. A string
   joined by the caller would bypass the separator check; Ash refuses a string for a list type.
 - `operation`: a `max_attempts` option that takes the place of the transport's for that operation.

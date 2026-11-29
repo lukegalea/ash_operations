@@ -80,9 +80,10 @@ defmodule AshOperations.Request do
     end
   end
 
-  # `explode: false` (OpenAPI `style: form, explode: false`): a list is one value,
-  # its elements joined with commas, instead of one repeated key per element. An
-  # element holding a comma is refused: on the wire it would read as two elements.
+  # `explode: false` (OpenAPI `style: form, explode: false`): a list is one key whose
+  # elements the transport joins with a comma it does not encode, instead of one
+  # repeated key per element, so the list is handed over as a list. An element
+  # holding a comma is refused: on the wire it would read as two elements.
   defp query_values(_param, []), do: {:ok, []}
 
   defp query_values(%Param{explode: false}, items) when is_list(items) do
@@ -90,7 +91,7 @@ defmodule AshOperations.Request do
 
     if Enum.any?(values, &String.contains?(&1, ",")),
       do: :error,
-      else: {:ok, [Enum.join(values, ",")]}
+      else: {:ok, [values]}
   end
 
   defp query_values(_param, value), do: {:ok, value |> List.wrap() |> Enum.map(&scalar/1)}

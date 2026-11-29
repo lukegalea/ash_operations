@@ -96,18 +96,50 @@ defmodule AshOperationsTest do
     test "explode: false sends a list query param as one comma-joined value" do
       operation = Info.operation(Widgets, :list_widgets)
 
-      assert {:ok, %{query: [{"ids", "a"}, {"ids", "b"}, {"tags", "a,b"}]}} =
+      # The list reaches the transport as a list: one key, joined there.
+      assert {:ok, %{query: [{"ids", "a"}, {"ids", "b"}, {"tags", ["a", "b"]}]}} =
                Request.build(operation, %{ids: ["a", "b"], tags: ["a", "b"]})
 
-      # The transport form-encodes every query value, so the comma goes out as %2C: the
-      # same bytes a caller joining the list into one string sends.
+      # The separating comma is not encoded (OpenAPI `style: form, explode: false`).
       Req.Test.stub(@stub, fn conn ->
-        assert conn.query_string == "tags=a%2Cb"
+        assert conn.query_string == "tags=a,b"
         assert conn.query_params == %{"tags" => "a,b"}
         json(conn, 200, ~s({"data":[]}))
       end)
 
       assert {:ok, %{"data" => []}} = Widgets.list_widgets(%{tags: ["a", "b"]}, authorize?: false)
+    end
+
+    test "explode: false encodes each element, but not the comma between them" do
+      Req.Test.stub(@stub, fn conn ->
+        assert conn.query_string == "tags=a+b,c%26d%3De,%C3%A9%2F"
+        assert conn.query_params == %{"tags" => "a b,c&d=e,é/"}
+        json(conn, 200, ~s({"data":[]}))
+      end)
+
+      assert {:ok, %{"data" => []}} =
+               Widgets.list_widgets(%{tags: ["a b", "c&d=e", "é/"]}, authorize?: false)
+    end
+
+    test "every other query param is encoded as Req's `params:` encodes it" do
+      expected =
+        URI.encode_query([
+          {"nameContains", "a b&c=d/é,"},
+          {"maxPageSize", "5"},
+          {"ids", "x,y"},
+          {"ids", "z+"}
+        ])
+
+      Req.Test.stub(@stub, fn conn ->
+        assert conn.query_string == expected
+        json(conn, 200, ~s({"data":[]}))
+      end)
+
+      assert {:ok, %{"data" => []}} =
+               Widgets.list_widgets(
+                 %{name_contains: "a b&c=d/é,", page_size: 5, ids: ["x,y", "z+"]},
+                 authorize?: false
+               )
     end
 
     test "explode: false refuses an element that contains the separator" do
