@@ -27,6 +27,9 @@ declaring anything.
 
 - Vendor the provider's OpenAPI 3.x JSON, set `spec` and `spec_sha256`. After a provider change,
   review the diff, re-check the declarations, then update the pin. Never update the pin alone.
+- With a `spec`, a list query param the spec lists as an array must match it: the spec's `style`
+  must be `form`, and `explode` must be what the spec says (`true` unless it states `false`).
+  Compilation fails otherwise. A param the spec lists as a scalar, or not at all, is not checked.
 - Without a published spec, give every operation `documented_at` with the documentation URL.
 
 ## Idempotency and ambiguity

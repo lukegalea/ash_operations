@@ -8,7 +8,7 @@ defmodule AshOperations.Test.Widgets do
     provider :widgets
     transport AshOperations.Test.Transport
     spec "test/fixtures/acme_widgets.openapi.json"
-    spec_sha256 "306e2a51a9d8342ef381e377ea9b3b585694a094d8cf2048b9571336e1e2461b"
+    spec_sha256 "3691644230e72c39bd86380b12abde1059ec1e3aa855668dbc3b09c1eecd0c94"
     disclosure_gate AshOperations.Test.Gate
     telemetry_prefix [:operations_test, :request]
 

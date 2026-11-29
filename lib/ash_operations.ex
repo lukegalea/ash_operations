@@ -34,7 +34,9 @@ defmodule AshOperations do
     * **The spec is pinned.** With `spec` set, every operation's method and path
       must exist in the vendored OpenAPI document, whose sha-256 must equal
       `spec_sha256` (`Verifiers.SpecResolves`). Editing the file without the pin,
-      or declaring an endpoint the provider does not publish, fails compilation.
+      declaring an endpoint the provider does not publish, or sending a list
+      query param another way than the spec's `style` and `explode`, fails
+      compilation.
       A provider without a published spec declares `documented_at` per operation
       instead.
     * **Ambiguity is explicit.** A non-idempotent operation that times out or
@@ -205,7 +207,11 @@ defmodule AshOperations do
       ],
       spec: [
         type: :string,
-        doc: "Path, relative to the project root, of the vendored OpenAPI 3.x JSON document."
+        doc: """
+        Path, relative to the project root, of the vendored OpenAPI 3.x JSON
+        document. Every operation must exist in it, and a list query param it
+        lists as an array must be declared with its `explode`.
+        """
       ],
       spec_sha256: [
         type: :string,

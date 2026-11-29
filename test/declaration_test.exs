@@ -10,7 +10,7 @@ defmodule AshOperations.DeclarationTest do
 
   use ExUnit.Case, async: true
 
-  @sha "306e2a51a9d8342ef381e377ea9b3b585694a094d8cf2048b9571336e1e2461b"
+  @sha "3691644230e72c39bd86380b12abde1059ec1e3aa855668dbc3b09c1eecd0c94"
   @spec_path "test/fixtures/acme_widgets.openapi.json"
 
   defp compile(section, operations) do
@@ -206,6 +206,86 @@ defmodule AshOperations.DeclarationTest do
     end
     """)
     |> assert_refused("PATCH /widgets/{widget_id} is not in")
+  end
+
+  describe "a list query param the spec lists as an array" do
+    @pinned ~s(spec "#{@spec_path}"\nspec_sha256 "#{@sha}")
+
+    test "is sent the way the spec says" do
+      assert [] =
+               compile(@pinned, """
+               operation :list, :get, "/widgets" do
+                 param :ids, {:array, :string}
+                 param :tags, {:array, :string}, explode: false
+               end
+
+               operation :get, :get, "/widgets/{widget_id}" do
+                 param :widget_id, :string, in: :path
+                 param :fields, {:array, :string}
+               end
+
+               operation :delete, :delete, "/widgets/{widget_id}" do
+                 param :widget_id, :string, in: :path
+                 param :fields, {:array, :string}, explode: false
+               end
+               """)
+    end
+
+    test "fails compilation when explode differs from the spec" do
+      compile(@pinned, """
+      operation :list, :get, "/widgets" do
+        param :tags, {:array, :string}
+      end
+      """)
+      |> assert_refused(
+        "list: param :tags declares `explode: true`, but #{@spec_path} says `explode: false`"
+      )
+
+      # `ids` comes from the path item through a $ref, with its schema behind another;
+      # a form param that states no explode is exploded.
+      compile(@pinned, """
+      operation :list, :get, "/widgets" do
+        param :ids, {:array, :string}, explode: false
+      end
+      """)
+      |> assert_refused("list: param :ids declares `explode: false`, but")
+
+      # The operation's own `fields` replaces the path item's.
+      compile(@pinned, """
+      operation :get, :get, "/widgets/{widget_id}" do
+        param :widget_id, :string, in: :path
+        param :fields, {:array, :string}, explode: false
+      end
+      """)
+      |> assert_refused("get: param :fields declares `explode: false`, but")
+
+      compile(@pinned, """
+      operation :delete, :delete, "/widgets/{widget_id}" do
+        param :widget_id, :string, in: :path
+        param :fields, {:array, :string}
+      end
+      """)
+      |> assert_refused("delete: param :fields declares `explode: true`, but")
+    end
+
+    test "fails compilation when the spec's style is not form" do
+      compile(@pinned, """
+      operation :list, :get, "/widgets" do
+        param :labels, {:array, :string}
+      end
+      """)
+      |> assert_refused("list: param :labels is `style: pipeDelimited` in #{@spec_path}")
+    end
+
+    test "is not judged when the spec does not list it as an array" do
+      assert [] =
+               compile(@pinned, """
+               operation :list, :get, "/widgets" do
+                 param :name_contains, {:array, :string}, as: "nameContains", explode: false
+                 param :unlisted, {:array, :string}, explode: false
+               end
+               """)
+    end
   end
 
   test "a spec that changed without its pin fails compilation" do
