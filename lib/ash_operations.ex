@@ -89,10 +89,9 @@ defmodule AshOperations do
         `false` sends one value, the elements joined with commas (`?ids=a,b`,
         `style: form, explode: false`). An element that itself holds a comma
         cannot be told apart from the separator, so the call is refused and
-        nothing is sent: the action fails with reason `:bad_request`
-        (`AshOperations.Request.build/2` says which param, and that an element
-        contains the separator). `explode: false` on any other location fails
-        compilation.
+        nothing is sent: the action fails with reason `:bad_request` and
+        `provider_code` `"invalid_query_param:<name>"`. `explode: false` on
+        any other location fails compilation.
         """
       ],
       allow_nil?: [type: :boolean, default: true, doc: "Whether the argument may be omitted."],

@@ -11,7 +11,7 @@ defmodule AshOperations.Error do
   | `:conflict` | 409 | per caller |
   | `:gone` | 410 | per caller |
   | `:unprocessable` | 422 | a bug in the declaration or the arguments |
-  | `:bad_request` | 400, or arguments that cannot build a request | as above |
+  | `:bad_request` | 400, or arguments that cannot build a request (nothing was sent; `provider_code` names the argument, e.g. `invalid_query_param:ids`) | as above |
   | `:rate_limited` | 429 after retries | snooze for `retry_after_ms` |
   | `:server_error` | 5xx after retries, on an idempotent operation | retry later |
   | `:timeout` | no response in time, on an idempotent operation, after retries | retry later |

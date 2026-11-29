@@ -112,19 +112,26 @@ defmodule AshOperationsTest do
 
     test "explode: false refuses an element that contains the separator" do
       operation = Info.operation(Widgets, :list_widgets)
-      message = "invalid value for query param tags: an element contains the separator"
 
-      assert {:error, ^message} = Request.build(operation, %{tags: ["a,b"]})
-      assert {:error, ^message} = Request.build(operation, %{tags: ["a", "b,c"]})
+      refused =
+        {"invalid_query_param:tags",
+         "invalid value for query param tags: an element contains the separator"}
+
+      assert {:error, ^refused} = Request.build(operation, %{tags: ["a,b"]})
+      assert {:error, ^refused} = Request.build(operation, %{tags: ["a", "b,c"]})
       # The check is on the wire string, whatever the element was.
-      assert {:error, ^message} = Request.build(operation, %{tags: [:"a,b"]})
+      assert {:error, ^refused} = Request.build(operation, %{tags: [:"a,b"]})
       # A value that is not a list has no elements to confuse.
       assert {:ok, %{query: [{"tags", "a,b"}]}} = Request.build(operation, %{tags: "a,b"})
 
       counter = counting_stub(fn conn, _ -> json(conn, 200, ~s({"data":[]})) end)
 
       assert {:error, error} = Widgets.list_widgets(%{tags: ["a,b"]}, authorize?: false)
-      assert Error.reason(error) == :bad_request
+
+      # The caller learns which argument, never its value.
+      assert %Error{reason: :bad_request, provider_code: "invalid_query_param:tags"} =
+               Error.unwrap(error)
+
       assert calls(counter) == 0
     end
 
@@ -152,7 +159,9 @@ defmodule AshOperationsTest do
 
       assert {:ok, %{"id" => "x"}} = Widgets.get_widget(%{widget_id: "a/../b"}, authorize?: false)
       assert {:error, error} = Widgets.get_widget(%{widget_id: ".."}, authorize?: false)
-      assert Error.reason(error) == :bad_request
+
+      assert %Error{reason: :bad_request, provider_code: "invalid_path_param:widget_id"} =
+               Error.unwrap(error)
     end
 
     test "body params become one JSON object; decimals stay exact" do
@@ -186,6 +195,18 @@ defmodule AshOperationsTest do
 
       assert {:ok, %{"id" => "file_1"}} =
                Widgets.upload_widget(%{file: file, password: "pdf-pass"}, authorize?: false)
+    end
+
+    test "a part that is neither a string nor a file is refused, naming the part" do
+      counter = counting_stub(fn conn, _ -> json(conn, 200, ~s({"id":"file_1"})) end)
+
+      assert {:error, error} =
+               Widgets.upload_widget(%{file: %{content: "%PDF-synthetic"}}, authorize?: false)
+
+      assert %Error{reason: :bad_request, provider_code: "invalid_part:file"} =
+               Error.unwrap(error)
+
+      assert calls(counter) == 0
     end
 
     test "binary and empty responses" do

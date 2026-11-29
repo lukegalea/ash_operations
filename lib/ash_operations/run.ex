@@ -2,7 +2,9 @@ defmodule AshOperations.Run do
   @moduledoc """
   The run step of every generated operation action:
 
-  1. Build the request from the declaration and the cast arguments.
+  1. Build the request from the declaration and the cast arguments. An argument
+     that cannot go on the wire fails with reason `:bad_request`, its
+     `provider_code` naming the argument (`AshOperations.Request`).
   2. For `discloses? true`, ask the section's disclosure gate, with the action's
      context. A refusal sends nothing.
   3. Hand the request to the section's transport, with the call in `meta.call`:
@@ -34,7 +36,7 @@ defmodule AshOperations.Run do
   defp build(operation, arguments, meta) do
     case Request.build(operation, arguments) do
       {:ok, request} -> {:ok, request}
-      {:error, _message} -> {:error, error(:bad_request, nil, meta)}
+      {:error, {code, _message}} -> {:error, error(:bad_request, code, meta)}
     end
   end
 
