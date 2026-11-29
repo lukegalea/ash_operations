@@ -110,6 +110,40 @@ defmodule AshOperationsTest do
       assert {:ok, %{"data" => []}} = Widgets.list_widgets(%{tags: ["a", "b"]}, authorize?: false)
     end
 
+    test "explode: false refuses an element that contains the separator" do
+      operation = Info.operation(Widgets, :list_widgets)
+      message = "invalid value for query param tags: an element contains the separator"
+
+      assert {:error, ^message} = Request.build(operation, %{tags: ["a,b"]})
+      assert {:error, ^message} = Request.build(operation, %{tags: ["a", "b,c"]})
+      # The check is on the wire string, whatever the element was.
+      assert {:error, ^message} = Request.build(operation, %{tags: [:"a,b"]})
+      # A value that is not a list has no elements to confuse.
+      assert {:ok, %{query: [{"tags", "a,b"}]}} = Request.build(operation, %{tags: "a,b"})
+
+      counter = counting_stub(fn conn, _ -> json(conn, 200, ~s({"data":[]})) end)
+
+      assert {:error, error} = Widgets.list_widgets(%{tags: ["a,b"]}, authorize?: false)
+      assert Error.reason(error) == :bad_request
+      assert calls(counter) == 0
+    end
+
+    test "an exploded query param keeps a comma inside an element" do
+      operation = Info.operation(Widgets, :list_widgets)
+
+      # One key per element, so a comma is part of the value and nothing is ambiguous.
+      assert {:ok, %{query: [{"ids", "a,b"}, {"ids", "c"}]}} =
+               Request.build(operation, %{ids: ["a,b", "c"]})
+
+      Req.Test.stub(@stub, fn conn ->
+        assert conn.query_string == "ids=a%2Cb&ids=c"
+        json(conn, 200, ~s({"data":[]}))
+      end)
+
+      assert {:ok, %{"data" => []}} =
+               Widgets.list_widgets(%{ids: ["a,b", "c"]}, authorize?: false)
+    end
+
     test "a path argument is exactly one encoded segment" do
       Req.Test.stub(@stub, fn conn ->
         assert conn.request_path == "/widgets/a%2F..%2Fb"
