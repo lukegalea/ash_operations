@@ -37,7 +37,9 @@ same name. The action returns the provider's decoded body.
   * **The spec is pinned.** With `spec` set, every operation's method and path
     must exist in the vendored OpenAPI document, whose sha-256 must equal
     `spec_sha256` (`Verifiers.SpecResolves`). Editing the file without the pin,
-    or declaring an endpoint the provider does not publish, fails compilation.
+    declaring an endpoint the provider does not publish, or sending a list
+    query param another way than the spec's `style` and `explode`, fails
+    compilation.
     A provider without a published spec declares `documented_at` per operation
     instead.
   * **Ambiguity is explicit.** A non-idempotent operation that times out or
@@ -76,7 +78,7 @@ Declared provider operations, one generic action each.
 |------|------|---------|------|
 | [`provider`](#operations-provider){: #operations-provider .spark-required} | `atom` |  | The provider's name, carried into errors and telemetry. |
 | [`transport`](#operations-transport){: #operations-transport .spark-required} | `module` |  | The module that performs requests: the provider's only HTTP client. |
-| [`spec`](#operations-spec){: #operations-spec } | `String.t` |  | Path, relative to the project root, of the vendored OpenAPI 3.x JSON document. |
+| [`spec`](#operations-spec){: #operations-spec } | `String.t` |  | Path, relative to the project root, of the vendored OpenAPI 3.x JSON document. Every operation must exist in it, and a list query param it lists as an array must be declared with its `explode`. |
 | [`spec_sha256`](#operations-spec_sha256){: #operations-spec_sha256 } | `String.t` |  | Lowercase hex sha-256 of the `spec` file. Required with `spec`. |
 | [`disclosure_gate`](#operations-disclosure_gate){: #operations-disclosure_gate } | `module` |  | Consulted before every `discloses? true` operation sends anything. |
 | [`telemetry_prefix`](#operations-telemetry_prefix){: #operations-telemetry_prefix } | `list(atom)` | `[:operations, :request]` | Prefix of the `:start`, `:stop` and `:exception` span events. |

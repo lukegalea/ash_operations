@@ -5,14 +5,19 @@ defmodule AshOperations.Verifiers.SpecResolves do
     * the file's sha-256 equals `spec_sha256`, so the spec cannot change
       without a reviewed pin change;
     * every operation's method exists on a path of the same shape
-      (`/files/{file_id}` matches the spec's `/files/{id}`).
+      (`/files/{file_id}` matches the spec's `/files/{id}`);
+    * every `in: :query` param of a list type that the spec lists as an array
+      is sent the way the spec says: the spec's `style` is `form`, and its
+      `explode` equals the param's.
 
-  An endpoint the provider does not publish fails compilation.
+  An endpoint the provider does not publish, or a list it reads another way,
+  fails compilation. A param the spec does not list, or lists as a scalar, is
+  not judged.
   """
 
   use Spark.Dsl.Verifier
 
-  alias AshOperations.{Info, Spec}
+  alias AshOperations.{Info, Operation, Param, Spec}
   alias Spark.Dsl.Verifier
   alias Spark.Error.DslError
 
@@ -43,20 +48,37 @@ defmodule AshOperations.Verifiers.SpecResolves do
       {:ok, spec} ->
         dsl_state
         |> Info.operations()
-        |> Enum.reject(&Spec.endpoint?(spec, &1.method, &1.path))
+        |> Enum.flat_map(&problems(&1, spec, path))
         |> case do
-          [] ->
-            :ok
-
-          [op | _] ->
-            fail(
-              dsl_state,
-              [:operations, :operation, op.name],
-              "#{op.method |> to_string() |> String.upcase()} #{op.path} is not in #{path}."
-            )
+          [] -> :ok
+          [{op, message} | _] -> fail(dsl_state, [:operations, :operation, op.name], message)
         end
     end
   end
+
+  defp problems(%Operation{} = op, spec, path) do
+    if Spec.endpoint?(spec, op.method, op.path) do
+      for %Param{in: :query, type: {:array, _}} = p <- op.params,
+          array = Spec.query_array(spec, op.method, op.path, Param.wire_name(p)),
+          message = mismatch(op, p, array, path),
+          do: {op, message}
+    else
+      [{op, "#{op.method |> to_string() |> String.upcase()} #{op.path} is not in #{path}."}]
+    end
+  end
+
+  defp mismatch(op, p, %{style: style}, path) when style != "form" do
+    "#{op.name}: param #{inspect(p.name)} is `style: #{style}` in #{path}; only a " <>
+      "`style: form` list can be sent."
+  end
+
+  defp mismatch(op, %Param{explode: declared} = p, %{explode: explode}, path)
+       when declared != explode do
+    "#{op.name}: param #{inspect(p.name)} declares `explode: #{declared}`, but #{path} says " <>
+      "`explode: #{explode}`. Declare what the spec says."
+  end
+
+  defp mismatch(_op, _p, _array, _path), do: nil
 
   defp fail(dsl_state, path, message) do
     {:error,

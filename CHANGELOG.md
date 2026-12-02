@@ -13,6 +13,12 @@
 
 ### Added
 
+- `Verifiers.SpecResolves`: with a section `spec`, an `in: :query` param of a list type that the
+  spec lists as an array must be sent the way the spec says: the spec's `style` is `form` and its
+  `explode` equals the param's. Anything else fails compilation, naming the operation and the
+  param. A param the spec does not list, or lists as a scalar, is not judged. `Spec.load/1`
+  indexes each endpoint's array query params (path item and operation `parameters`, local `$ref`s
+  followed); `Spec.query_array/4` reads them.
 - `param`: an `explode` option (default `true`, one repeated key per element: `?ids=a&ids=b`).
   `explode: false` sends a list-valued query param as one value, its elements joined with commas
   (`?ids=a,b`, OpenAPI `style: form, explode: false`). The compiler refuses it on a param that is
