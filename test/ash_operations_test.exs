@@ -183,6 +183,32 @@ defmodule AshOperationsTest do
       assert calls(counter) == 0
     end
 
+    test "a list query param refuses a nil element" do
+      operation = Info.operation(Widgets, :list_widgets)
+
+      nil_element = fn name ->
+        {"invalid_query_param:#{name}",
+         "invalid value for query param #{name}: an element is nil"}
+      end
+
+      # Either form: a nil has no wire string (it would go out as "nil").
+      assert {:error, refused} = Request.build(operation, %{tags: ["a", nil]})
+      assert refused == nil_element.("tags")
+      assert {:error, refused} = Request.build(operation, %{ids: [nil]})
+      assert refused == nil_element.("ids")
+
+      # An omitted argument still sends nothing.
+      assert {:ok, %{query: []}} = Request.build(operation, %{tags: nil, ids: nil})
+
+      counter = counting_stub(fn conn, _ -> json(conn, 200, ~s({"data":[]})) end)
+
+      # Through the action, Ash refuses it when casting (`nil_items?` defaults to false).
+      assert {:error, %Ash.Error.Invalid{}} =
+               Widgets.list_widgets(%{tags: ["a", nil]}, authorize?: false)
+
+      assert calls(counter) == 0
+    end
+
     test "an exploded query param keeps a comma inside an element" do
       operation = Info.operation(Widgets, :list_widgets)
 

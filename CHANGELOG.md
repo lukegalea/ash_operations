@@ -18,18 +18,26 @@
   `explode` equals the param's. Anything else fails compilation, naming the operation and the
   param. A param the spec does not list, or lists as a scalar, is not judged. `Spec.load/1`
   indexes each endpoint's array query params (path item and operation `parameters`, local `$ref`s
-  followed); `Spec.query_array/4` reads them.
+  followed); `Spec.query_array/4` reads them. A param described by `content` rather than
+  `schema`, or whose schema reaches an array only through `allOf`, `oneOf` or `anyOf`, is not
+  indexed, so it is not judged.
 - `param`: an `explode` option (default `true`, one repeated key per element: `?ids=a&ids=b`).
   `explode: false` sends a list-valued query param as one value, its elements joined with commas
   (`?ids=a,b`, OpenAPI `style: form, explode: false`). The compiler refuses it on a param that is
   not `in: :query`.
 - `param`: with `explode: false`, a list element that contains a comma is refused instead of
   reaching the provider as two elements. The action fails with reason `:bad_request`, as for an
-  invalid path param, and `provider_code` `"invalid_query_param:<name>"`. Nothing is sent.
+  invalid path param, and `provider_code` `"invalid_query_param:<name>"`. Nothing is sent. This is
+  deliberately stricter than RFC 6570, which would send the element's comma as `%2C` beside the
+  literal separator: a provider that decodes the query before splitting still reads two elements.
 - An argument that cannot go on the wire names itself: the action's `:bad_request` error carries
   `provider_code` `"invalid_path_param:<name>"`, `"invalid_query_param:<name>"` or
   `"invalid_part:<name>"` (the declared name, never the value). `AshOperations.Request.build/2`
   returns `{:error, {code, message}}` for it (was `{:error, message}`).
+- A `nil` element in a list query param, either `explode`, is refused the same way
+  (`"invalid_query_param:<name>"`, nothing sent); it went out as the string `"nil"`. Ash already
+  refuses one when casting the argument, so only a param declared with `nil_items?: true`, or a
+  direct `AshOperations.Request.build/2` call, reached the builder with one.
 - `param`: with `explode: false`, the comma between a list's elements goes out unencoded
   (`?ids=a,b`, as OpenAPI serializes `style: form, explode: false`); it went out as `%2C`, which a
   provider that splits the raw query on the comma reads as one element. Each element is still
