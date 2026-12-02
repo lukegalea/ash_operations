@@ -23,6 +23,15 @@
   `explode: false` sends a list-valued query param as one value, its elements joined with commas
   (`?ids=a,b`, OpenAPI `style: form, explode: false`). The compiler refuses it on a param that is
   not `in: :query`.
+- `param`: with `explode: false`, a list element that contains a comma is refused instead of
+  reaching the provider as two elements. The action fails with reason `:bad_request`, as for an
+  invalid path param, and `provider_code` `"invalid_query_param:<name>"`. Nothing is sent.
+- An argument that cannot go on the wire names itself: the action's `:bad_request` error carries
+  `provider_code` `"invalid_path_param:<name>"`, `"invalid_query_param:<name>"` or
+  `"invalid_part:<name>"` (the declared name, never the value). `AshOperations.Request.build/2`
+  returns `{:error, {code, message}}` for it (was `{:error, message}`).
+- `param`: `explode: false` on a type that is not `{:array, type}` fails compilation. A string
+  joined by the caller would bypass the separator check; Ash refuses a string for a list type.
 - `operation`: a `max_attempts` option that takes the place of the transport's for that operation.
   `max_attempts 1` sends once and never waits, for a caller holding a lock or a person's request.
 - `AshOperations.Webhook.Provider`: an optional `payload_shape/0` (`:object`, the default, or

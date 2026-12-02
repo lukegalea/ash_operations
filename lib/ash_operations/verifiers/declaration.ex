@@ -8,7 +8,7 @@ defmodule AshOperations.Verifiers.Declaration do
     * Every `{placeholder}` has an `in: :path` param, and vice versa.
     * `in: :body` params only on `request :json`; `in: :part` only on
       `request :multipart`; neither on a `get`. `explode: false` only on
-      `in: :query`.
+      an `in: :query` param of a list type (`{:array, type}`).
     * **Ambiguity is decided up front.** A non-idempotent operation names its
       `reconcile_with` read — an existing, idempotent `:read` operation — or says
       `reconcile_with :none`.
@@ -118,7 +118,16 @@ defmodule AshOperations.Verifiers.Declaration do
          "param #{inspect(p.name)} sets `explode: false`, which only applies to `in: :query`."}
       end
 
-    body ++ parts ++ get_body ++ explode
+    # Only a list is joined. On any other type the option would do nothing, and a
+    # caller could join the list itself, past the separator check.
+    explode_type =
+      for %Param{explode: false, type: type} = p <- op.params, not match?({:array, _}, type) do
+        {op.name,
+         "param #{inspect(p.name)} sets `explode: false`, which needs a list type " <>
+           "(`{:array, type}`), not #{inspect(type)}."}
+      end
+
+    body ++ parts ++ get_body ++ explode ++ explode_type
   end
 
   defp reconcile(%Operation{idempotent?: true, reconcile_with: nil}, _by_name), do: []

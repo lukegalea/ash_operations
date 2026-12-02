@@ -4,16 +4,23 @@ defmodule AshOperations.Request do
   arguments: path placeholders filled (each value exactly one encoded path
   segment), query parameters under their provider names, and a JSON or
   multipart body.
+
+  An argument that cannot be put on the wire returns `{:error, {code, message}}`
+  and nothing is built. `code` names the argument, never its value:
+  `"invalid_path_param:<name>"`, `"invalid_query_param:<name>"` or
+  `"invalid_part:<name>"`. The generated action puts it in the error's
+  `provider_code`.
   """
 
   alias AshOperations.{Operation, Param, Transport}
 
-  @spec build(Operation.t(), map()) :: {:ok, Transport.request()} | {:error, String.t()}
+  @spec build(Operation.t(), map()) ::
+          {:ok, Transport.request()} | {:error, {code :: String.t(), message :: String.t()}}
   def build(%Operation{} = operation, arguments) do
     with {:ok, path} <- fill_path(operation, arguments),
+         {:ok, query} <- query(operation, arguments),
          {:ok, body} <- body(operation, arguments) do
-      {:ok,
-       %{method: operation.method, path: path, query: query(operation, arguments), body: body}}
+      {:ok, %{method: operation.method, path: path, query: query, body: body}}
     end
   end
 
@@ -37,7 +44,7 @@ defmodule AshOperations.Request do
   defp fill_segment(segment, by_name, arguments) do
     with [name] <- Regex.run(Operation.placeholder_regex(), segment, capture: :all_but_first),
          :error <- path_segment(Map.get(arguments, by_name[name].name)) do
-      {:error, "invalid value for path param #{name}"}
+      {:error, {"invalid_path_param:#{name}", "invalid value for path param #{name}"}}
     else
       nil -> {:ok, segment}
       {:ok, encoded} -> {:ok, encoded}
@@ -53,24 +60,40 @@ defmodule AshOperations.Request do
   defp path_segment(_), do: :error
 
   defp query(%Operation{params: params}, arguments) do
-    for %Param{in: :query} = param <- params,
-        value <- query_values(param, present(arguments, param)) do
-      {Param.wire_name(param), value}
+    params
+    |> Enum.filter(&(&1.in == :query))
+    |> Enum.reduce_while({:ok, []}, fn p, {:ok, acc} ->
+      case query_values(p, Map.get(arguments, p.name)) do
+        {:ok, values} ->
+          {:cont, {:ok, [Enum.map(values, &{Param.wire_name(p), &1}) | acc]}}
+
+        :error ->
+          {:halt,
+           {:error,
+            {"invalid_query_param:#{p.name}",
+             "invalid value for query param #{p.name}: an element contains the separator"}}}
+      end
+    end)
+    |> case do
+      {:ok, pairs} -> {:ok, pairs |> Enum.reverse() |> Enum.concat()}
+      error -> error
     end
   end
 
   # `explode: false` (OpenAPI `style: form, explode: false`): a list is one value,
-  # its elements joined with commas, instead of one repeated key per element.
-  defp query_values(_param, []), do: []
-  defp query_values(%Param{explode: false}, items), do: [Enum.map_join(items, ",", &scalar/1)]
-  defp query_values(_param, items), do: Enum.map(items, &scalar/1)
+  # its elements joined with commas, instead of one repeated key per element. An
+  # element holding a comma is refused: on the wire it would read as two elements.
+  defp query_values(_param, []), do: {:ok, []}
 
-  defp present(arguments, %Param{name: name}) do
-    case Map.get(arguments, name) do
-      nil -> []
-      value -> List.wrap(value)
-    end
+  defp query_values(%Param{explode: false}, items) when is_list(items) do
+    values = Enum.map(items, &scalar/1)
+
+    if Enum.any?(values, &String.contains?(&1, ",")),
+      do: :error,
+      else: {:ok, [Enum.join(values, ",")]}
   end
+
+  defp query_values(_param, value), do: {:ok, value |> List.wrap() |> Enum.map(&scalar/1)}
 
   defp body(%Operation{request: :none}, _arguments), do: {:ok, nil}
 
@@ -87,8 +110,12 @@ defmodule AshOperations.Request do
     |> Enum.filter(&(&1.in == :part and not is_nil(Map.get(arguments, &1.name))))
     |> Enum.reduce_while({:ok, []}, fn p, {:ok, acc} ->
       case part(Map.get(arguments, p.name)) do
-        {:ok, value} -> {:cont, {:ok, [{Param.wire_name(p), value} | acc]}}
-        :error -> {:halt, {:error, "invalid value for multipart part #{p.name}"}}
+        {:ok, value} ->
+          {:cont, {:ok, [{Param.wire_name(p), value} | acc]}}
+
+        :error ->
+          {:halt,
+           {:error, {"invalid_part:#{p.name}", "invalid value for multipart part #{p.name}"}}}
       end
     end)
     |> case do
