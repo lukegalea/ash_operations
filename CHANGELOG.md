@@ -35,7 +35,9 @@
   provider that splits the raw query on the comma reads as one element. Each element is still
   encoded. `AshOperations.Http` now writes the query string itself rather than through `Req`'s
   `params:`, which decodes and re-encodes the whole query; every other param's bytes are
-  unchanged. `AshOperations.Transport.request()`'s query value may now be a list of strings, only
+  unchanged. A transport whose `:req_options` carry `params:` now raises `ArgumentError` on a
+  call, before anything is sent: `Req` would re-encode the query, separator included.
+  `AshOperations.Transport.request()`'s query value may now be a list of strings, only
   for an `explode: false` param: a transport that implements `AshOperations.Transport` itself
   joins it with a literal comma.
 - `param`: `explode: false` on a type that is not `{:array, type}` fails compilation. A string

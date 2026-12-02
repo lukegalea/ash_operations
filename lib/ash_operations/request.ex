@@ -83,7 +83,9 @@ defmodule AshOperations.Request do
   # `explode: false` (OpenAPI `style: form, explode: false`): a list is one key whose
   # elements the transport joins with a comma it does not encode, instead of one
   # repeated key per element, so the list is handed over as a list. An element
-  # holding a comma is refused: on the wire it would read as two elements.
+  # holding a comma is refused: on the wire it would read as two elements. That holds
+  # even though `AshOperations.Http` encodes it as `%2C`: a provider that decodes the
+  # query before splitting still reads two (see `Http`'s `query_value/1`).
   defp query_values(_param, []), do: {:ok, []}
 
   defp query_values(%Param{explode: false}, items) when is_list(items) do

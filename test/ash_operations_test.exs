@@ -142,6 +142,19 @@ defmodule AshOperationsTest do
                )
     end
 
+    test "a transport's req_options may not carry params:" do
+      # `Req` would decode and re-encode the query, the separating comma with it.
+      Process.put(:operations_test_req_options, params: [extra: "1"])
+      counter = counting_stub(fn conn, _ -> json(conn, 200, ~s({"data":[]})) end)
+
+      # The transport's `ArgumentError`, as Ash raises it from the action.
+      assert_raise Ash.Error.Unknown, ~r/:req_options must not carry :params/, fn ->
+        Widgets.list_widgets(%{tags: ["a", "b"]}, authorize?: false)
+      end
+
+      assert calls(counter) == 0
+    end
+
     test "explode: false refuses an element that contains the separator" do
       operation = Info.operation(Widgets, :list_widgets)
 

@@ -27,7 +27,7 @@ defmodule AshOperations.Http do
       with reason `:bad_request` and its `status`;
     * `:req_options` — merged last; tests pass `plug: {Req.Test, Module}`. Not
       `params:`: `Req` would decode and re-encode the whole query, and an
-      `explode: false` list's comma with it;
+      `explode: false` list's comma with it, so a call raises `ArgumentError`;
     * `:max_attempts` (3), `:max_delay_ms` (10_000), `:base_backoff_ms` (500),
       `:sleep` (a 1-arity fun; default `Process.sleep/1`). An operation's own
       `max_attempts` takes the place of the transport's.
@@ -199,7 +199,22 @@ defmodule AshOperations.Http do
     |> Keyword.merge(body_opts)
     |> put_decoding(meta.response)
     |> Req.new()
-    |> Req.merge(Map.get(config, :req_options, []))
+    |> Req.merge(req_options(config, transport))
+  end
+
+  # A `params:` here would make `Req`'s `put_params` decode and re-encode the query
+  # `url/1` wrote, sending an `explode: false` list's comma as `%2C` and replacing a
+  # param of the same name. Refused rather than left to go wrong silently.
+  defp req_options(config, transport) do
+    options = Map.get(config, :req_options, [])
+
+    if Keyword.has_key?(options, :params) do
+      raise ArgumentError,
+            "#{inspect(transport)}: :req_options must not carry :params; " <>
+              "the query string is written from the operation's params"
+    end
+
+    options
   end
 
   # Not `Req`'s `params:`: it decodes and re-encodes the whole query, which would
@@ -216,6 +231,10 @@ defmodule AshOperations.Http do
     path |> URI.parse() |> URI.append_query(query_string) |> URI.to_string()
   end
 
+  # An element's own comma would go out as `%2C` here, which only a provider that
+  # splits before decoding reads as one element; one that decodes the query first
+  # reads two. `AshOperations.Request` refuses such an element on purpose: keep that
+  # refusal unless every provider is known to split first.
   defp query_value(values) when is_list(values),
     do: Enum.map_join(values, ",", &URI.encode_www_form/1)
 
