@@ -13,6 +13,10 @@
 
 ### Added
 
+- `AshOperations.SignedLink.fetch/2`: fetches a provider's signed storage link (a presigned S3 or
+  signed GCS URL) with no credentials and no headers of ours. `https` only, a caller allow-list
+  checked before any request, no redirect, no retry, the body streamed under a byte cap, nothing
+  logged. Errors are atoms: `:untrusted_host`, `:output_too_large`, `:expired`, `:download_failed`.
 - `Verifiers.SpecResolves`: with a section `spec`, an `in: :query` param of a list type that the
   spec lists as an array must be sent the way the spec says: the spec's `style` is `form` and its
   `explode` equals the param's. Anything else fails compilation, naming the operation and the

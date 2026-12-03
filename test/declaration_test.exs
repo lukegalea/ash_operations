@@ -351,7 +351,9 @@ defmodule AshOperations.DeclarationTest do
             File.read!(path) =~ ~r/\bReq\.(request|get|post|put|patch|delete|new)\b/,
             do: Path.basename(path)
 
-      assert callers == ["http.ex"]
+      # signed_link.ex is the one call off the operations path: a provider's signed storage
+      # link, fetched with no transport so it never carries the provider's credential.
+      assert Enum.sort(callers) == ["http.ex", "signed_link.ex"]
     end
   end
 end
