@@ -19,7 +19,10 @@ defmodule AshOperations.CorrelationTest do
     :telemetry.attach_many(
       id,
       for(event <- [:start, :stop, :exception], do: prefix ++ [event]),
-      fn event, _m, metadata, _ -> send(test_pid, {:telemetry, List.last(event), metadata}) end,
+      fn event, _m, metadata, _ ->
+        # Handlers are global and tests run concurrently: keep only this test's own calls.
+        if self() == test_pid, do: send(test_pid, {:telemetry, List.last(event), metadata})
+      end,
       nil
     )
 
