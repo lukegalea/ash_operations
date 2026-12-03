@@ -57,6 +57,15 @@ declaring anything.
 - Set `redirect: false` in the config when sending to an address you vetted yourself.
 - In tests, pass `req_options: [plug: {Req.Test, MyTransport}]` and a `sleep:` function.
 
+## Signed links
+
+- A link a provider answers with (a presigned S3 or signed GCS URL) is storage, not an operation:
+  never declare it and never fetch it through a transport, which would send the provider's
+  credential. Fetch it with `AshOperations.SignedLink.fetch/2`.
+- Pass an `allowed?` that names the provider's host and bucket, not just any `https` host.
+- Never log, store or return the link: whoever holds it reads the file.
+- It retries nothing. Retry in the caller's job; on `:expired`, ask the provider for a new link.
+
 ## Disclosure
 
 - Mark operations that send classified data `discloses? true` and set `disclosure_gate`. The action
