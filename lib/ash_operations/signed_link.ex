@@ -44,7 +44,8 @@ defmodule AshOperations.SignedLink do
   - `:allowed?`: whether the parsed link may be fetched (its host, its bucket).
   - `:max_bytes`: the largest body accepted.
   - `:event`: the telemetry event to report on.
-  - `:req_options`: appended to the request's options (tests put a `Req.Test` plug here).
+  - `:req_options`: more request options (tests put a `Req.Test` plug here). They cannot replace
+    the ones `fetch/2` sets, so they cannot turn redirects or retries back on or lift the byte cap.
   """
   @spec fetch(term(), [option()]) :: {:ok, binary()} | {:error, error()}
   def fetch(url, opts) when is_binary(url) do
@@ -65,7 +66,7 @@ defmodule AshOperations.SignedLink do
     max = Keyword.fetch!(opts, :max_bytes)
 
     options =
-      [
+      Keyword.merge(Keyword.get(opts, :req_options, []),
         url: url,
         method: :get,
         redirect: false,
@@ -74,7 +75,7 @@ defmodule AshOperations.SignedLink do
         decode_body: false,
         compressed: false,
         into: &collect(&1, &2, max)
-      ] ++ Keyword.get(opts, :req_options, [])
+      )
 
     try do
       Req.request(Req.new(options))

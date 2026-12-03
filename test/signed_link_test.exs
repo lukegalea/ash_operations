@@ -80,6 +80,25 @@ defmodule AshOperations.SignedLinkTest do
     assert {:error, :output_too_large} = SignedLink.fetch(@url, opts(max_bytes: 10))
   end
 
+  test "the caller's req_options cannot turn redirects back on or lift the byte cap" do
+    loose = opts(req_options: [plug: {Req.Test, __MODULE__}, redirect: true, into: :self])
+
+    stub(fn
+      %{host: "evil.example.com"} = conn ->
+        Plug.Conn.send_resp(conn, 200, "elsewhere")
+
+      conn ->
+        conn
+        |> Plug.Conn.put_resp_header("location", "https://evil.example.com/")
+        |> Plug.Conn.send_resp(302, "")
+    end)
+
+    assert {:error, :download_failed} = SignedLink.fetch(@url, loose)
+
+    stub(fn conn -> Plug.Conn.send_resp(conn, 200, String.duplicate("x", 101)) end)
+    assert {:error, :output_too_large} = SignedLink.fetch(@url, loose)
+  end
+
   test "telemetry on the caller's event carries the size and status only" do
     ref = :telemetry_test.attach_event_handlers(self(), [@event])
     stub(fn conn -> Plug.Conn.send_resp(conn, 200, "12345") end)
