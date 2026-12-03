@@ -68,8 +68,13 @@ defmodule AshOperations.Http do
   ## Telemetry
 
   `telemetry_prefix ++ [:start | :stop | :exception]`, with structural metadata
-  only: provider, operation, method, effect, attempts, status, reason. No path
-  (it carries ids), no query, no body, no header.
+  only: provider, operation, method, effect, `correlation_id`, attempts, status, reason and
+  `request_id`. No path (it carries ids), no query, no body, no header.
+
+  `correlation_id` is the call's own (`meta.correlation_id`) and is on all three events.
+  `request_id` is the provider's id for the final response (`x-request-id`, or what
+  `classify/1` returns for an error), nil when nothing answered. It is on `:stop` and on the
+  error. Neither is read from `meta.call`.
   """
 
   alias AshOperations.{Error, Retry, Transport}
@@ -153,7 +158,7 @@ defmodule AshOperations.Http do
   @spec request(module(), Transport.request(), Transport.meta()) ::
           {:ok, Transport.response()} | {:error, Error.t()}
   def request(transport, request, meta) do
-    labels = Map.take(meta, [:provider, :operation, :method, :effect])
+    labels = Map.take(meta, [:provider, :operation, :method, :effect, :correlation_id])
 
     :telemetry.span(meta.telemetry_prefix, labels, fn ->
       {result, attempts} =
@@ -275,11 +280,11 @@ defmodule AshOperations.Http do
   defp attempt(req, ctx, n) do
     case Req.request(req) do
       {:ok, %Req.Response{status: status} = resp} when status in 200..299 ->
-        {{:ok, success(resp, ctx.meta.response)}, n}
+        {{:ok, success(resp, ctx.meta.response) |> with_request_id(resp.headers)}, n}
 
       {:ok, %Req.Response{status: status, body: body, headers: headers}} ->
         response = %{status: status, body: body, headers: headers}
-        fields = ctx.transport.classify(response)
+        fields = response |> ctx.transport.classify() |> default_request_id(headers)
         retry_after = retry_after_ms(headers)
 
         decide({:status, status, fields.reason}, fields, status, retry_after, req, ctx, n)
@@ -316,6 +321,19 @@ defmodule AshOperations.Http do
     end
   end
 
+  defp with_request_id(response, headers),
+    do: Map.put(response, :request_id, request_id(headers))
+
+  defp default_request_id(%{request_id: id} = fields, _headers) when is_binary(id), do: fields
+  defp default_request_id(fields, headers), do: Map.put(fields, :request_id, request_id(headers))
+
+  defp request_id(headers) do
+    case Map.get(headers, "x-request-id") do
+      [id | _] when is_binary(id) and id != "" -> id
+      _ -> nil
+    end
+  end
+
   defp success(%Req.Response{status: status, body: body, headers: headers}, :binary) do
     content_type = headers |> Map.get("content-type", []) |> List.first()
 
@@ -340,15 +358,16 @@ defmodule AshOperations.Http do
       request_id: Map.get(fields, :request_id),
       retry_after_ms: Map.get(fields, :retry_after_ms),
       provider: meta.provider,
-      operation: meta.operation
+      operation: meta.operation,
+      correlation_id: Map.get(meta, :correlation_id)
     )
   end
 
-  defp stop_metadata({:ok, %{status: status}}, attempts),
-    do: %{attempts: attempts, status: status, reason: nil}
+  defp stop_metadata({:ok, %{status: status} = response}, attempts),
+    do: %{attempts: attempts, status: status, reason: nil, request_id: response.request_id}
 
   defp stop_metadata({:error, %Error{} = e}, attempts),
-    do: %{attempts: attempts, status: e.status, reason: e.reason}
+    do: %{attempts: attempts, status: e.status, reason: e.reason, request_id: e.request_id}
 
   defp sleep(config, ms) do
     case Map.get(config, :sleep) do

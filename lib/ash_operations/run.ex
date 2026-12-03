@@ -10,6 +10,13 @@ defmodule AshOperations.Run do
   3. Hand the request to the section's transport, with the call in `meta.call`:
      the action's actor and tenant, and the values of its `in: :context` params.
 
+  Every call gets a `correlation_id` in `meta` (beside `meta.call`, never inside it): a UUID
+  made for the call, or the one the caller put in the action's context
+  (`context: %{correlation_id: id}`). It names the call on the request's telemetry and on
+  every error the call returns, including the ones that send nothing. A `correlation_id`
+  in the context that is not a UUID fails the call with reason `:bad_request` and
+  `provider_code` `"invalid_correlation_id"`; nothing is sent.
+
   Returns `{:ok, body}` — the provider's decoded body — or
   `{:error, %AshOperations.Error{}}`.
   """
@@ -23,13 +30,34 @@ defmodule AshOperations.Run do
     resource = input.resource
     operation = Info.operation(resource, Keyword.fetch!(opts, :operation))
 
-    meta =
-      resource |> meta(operation) |> Map.put(:call, call(operation, input.arguments, context))
+    base = meta(resource, operation)
 
-    with {:ok, request} <- build(operation, input.arguments, meta),
+    with {:ok, correlation_id} <- correlation_id(input.context, base),
+         meta =
+           base
+           |> Map.put(:correlation_id, correlation_id)
+           |> Map.put(:call, call(operation, input.arguments, context)),
+         {:ok, request} <- build(operation, input.arguments, meta),
          :ok <- gate(resource, operation, input.arguments, context, meta),
          {:ok, %{body: body}} <- Info.transport(resource).request(request, meta) do
       {:ok, body}
+    end
+  end
+
+  defp correlation_id(context, meta) do
+    case Map.fetch(context, :correlation_id) do
+      :error ->
+        {:ok, Ecto.UUID.generate()}
+
+      {:ok, id} ->
+        # `Ecto.UUID.cast/1` also takes a 16-byte binary as the raw form, so a 16-character
+        # string would pass: only the 36-character text form is accepted.
+        with true <- is_binary(id) and byte_size(id) == 36,
+             {:ok, uuid} <- Ecto.UUID.cast(id) do
+          {:ok, uuid}
+        else
+          _ -> {:error, error(:bad_request, "invalid_correlation_id", meta)}
+        end
     end
   end
 
@@ -89,7 +117,8 @@ defmodule AshOperations.Run do
       reason: reason,
       provider_code: code,
       provider: meta.provider,
-      operation: meta.operation
+      operation: meta.operation,
+      correlation_id: Map.get(meta, :correlation_id)
     )
   end
 end
