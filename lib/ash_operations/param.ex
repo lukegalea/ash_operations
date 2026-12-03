@@ -12,7 +12,8 @@ defmodule AshOperations.Param do
 
   A list value on an `in: :query` param repeats the key once per element
   (`?ids=a&ids=b`, OpenAPI `style: form, explode: true`). With `explode: false`
-  it is one value, the elements joined with commas (`?ids=a,b`).
+  it is one value, the elements joined with commas that are not encoded
+  (`?ids=a,b`).
   """
 
   defstruct [

@@ -67,11 +67,10 @@ defmodule AshOperations.Request do
         {:ok, values} ->
           {:cont, {:ok, [Enum.map(values, &{Param.wire_name(p), &1}) | acc]}}
 
-        :error ->
+        {:error, why} ->
           {:halt,
            {:error,
-            {"invalid_query_param:#{p.name}",
-             "invalid value for query param #{p.name}: an element contains the separator"}}}
+            {"invalid_query_param:#{p.name}", "invalid value for query param #{p.name}: #{why}"}}}
       end
     end)
     |> case do
@@ -80,20 +79,33 @@ defmodule AshOperations.Request do
     end
   end
 
-  # `explode: false` (OpenAPI `style: form, explode: false`): a list is one value,
-  # its elements joined with commas, instead of one repeated key per element. An
-  # element holding a comma is refused: on the wire it would read as two elements.
+  # `explode: false` (OpenAPI `style: form, explode: false`): a list is one key whose
+  # elements the transport joins with a comma it does not encode, instead of one
+  # repeated key per element, so the list is handed over as a list. An element
+  # holding a comma is refused: on the wire it would read as two elements. That holds
+  # even though `AshOperations.Http` encodes it as `%2C`: a provider that decodes the
+  # query before splitting still reads two (see `Http`'s `query_value/1`).
+  #
+  # A `nil` element is refused for any list: it has no wire form (it would go out as
+  # `"nil"`). Ash refuses one when casting unless the param allows `nil_items?`. An
+  # omitted argument (`nil` itself) sends nothing.
   defp query_values(_param, []), do: {:ok, []}
 
-  defp query_values(%Param{explode: false}, items) when is_list(items) do
-    values = Enum.map(items, &scalar/1)
-
-    if Enum.any?(values, &String.contains?(&1, ",")),
-      do: :error,
-      else: {:ok, [Enum.join(values, ",")]}
+  defp query_values(param, items) when is_list(items) do
+    if Enum.any?(items, &is_nil/1),
+      do: {:error, "an element is nil"},
+      else: list_values(param, Enum.map(items, &scalar/1))
   end
 
   defp query_values(_param, value), do: {:ok, value |> List.wrap() |> Enum.map(&scalar/1)}
+
+  defp list_values(%Param{explode: false}, values) do
+    if Enum.any?(values, &String.contains?(&1, ",")),
+      do: {:error, "an element contains the separator"},
+      else: {:ok, [values]}
+  end
+
+  defp list_values(_param, values), do: {:ok, values}
 
   defp body(%Operation{request: :none}, _arguments), do: {:ok, nil}
 

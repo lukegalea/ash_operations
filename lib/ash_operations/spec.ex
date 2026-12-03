@@ -10,7 +10,10 @@ defmodule AshOperations.Spec do
   effective `explode`. The path item's `parameters` apply to every operation
   under it, and an operation's own param of the same name replaces one of
   them. Local `$ref`s (`#/components/...`) are followed; any other `$ref` is
-  left unread, so the param it names is not indexed.
+  left unread, so the param it names is not indexed. Nor is a param described
+  by `content` rather than `schema`, or one whose schema reaches an array only
+  through `allOf`, `oneOf` or `anyOf`. A param that is not indexed is not
+  judged.
   """
 
   alias AshOperations.Operation
@@ -94,6 +97,7 @@ defmodule AshOperations.Spec do
     %{style: style, explode: explode}
   end
 
+  # Only a schema that says `type: array` itself; `allOf`/`oneOf`/`anyOf` are not opened.
   defp array?(%{"type" => "array"}), do: true
   defp array?(%{"type" => types}) when is_list(types), do: "array" in types
   defp array?(_schema), do: false

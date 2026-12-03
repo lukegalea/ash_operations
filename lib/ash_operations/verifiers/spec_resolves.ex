@@ -69,7 +69,8 @@ defmodule AshOperations.Verifiers.SpecResolves do
 
   defp mismatch(op, p, %{style: style}, path) when style != "form" do
     "#{op.name}: param #{inspect(p.name)} is `style: #{style}` in #{path}; only a " <>
-      "`style: form` list can be sent."
+      "`style: form` list can be sent. Declare the param as a scalar the caller formats " <>
+      "the spec's way, or drop it."
   end
 
   defp mismatch(op, %Param{explode: declared} = p, %{explode: explode}, path)

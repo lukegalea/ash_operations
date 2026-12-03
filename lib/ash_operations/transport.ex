@@ -9,6 +9,12 @@ defmodule AshOperations.Transport do
   implements all three over `Req` and is what a provider transport normally
   `use`s.
 
+  A query value is a string, or a list of strings for an `explode: false` param:
+  one key whose elements are joined by a comma that is not encoded
+  (`?ids=a,b`), each element encoded on its own. Only such a param produces a
+  list. A transport that implements this behaviour itself, rather than through
+  `AshOperations.Http`, must send it that way.
+
   `meta.call` describes the call itself: the action's `actor` and `tenant`, and
   `context_params`, the values of the operation's `in: :context` params by name.
   None of it is on the request. Treat it as input for choosing a destination or a
@@ -20,7 +26,7 @@ defmodule AshOperations.Transport do
   @type request :: %{
           required(:method) => :get | :post | :put | :patch | :delete,
           required(:path) => String.t(),
-          required(:query) => [{String.t(), String.t()}],
+          required(:query) => [{String.t(), String.t() | [String.t()]}],
           required(:body) => nil | {:json, map()} | {:multipart, list()}
         }
 

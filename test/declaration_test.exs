@@ -103,13 +103,14 @@ defmodule AshOperations.DeclarationTest do
     """)
     |> assert_refused("is not idempotent")
 
-    compile("", """
-    operation :create, :post, "/x" do
-      #{@documented}
-      reconcile_with :none
-    end
-    """)
-    |> Enum.reject(&(&1 =~ "spec")) == []
+    assert [] =
+             compile("", """
+             operation :create, :post, "/x" do
+               #{@documented}
+               reconcile_with :none
+             end
+             """)
+             |> Enum.reject(&(&1 =~ "spec"))
   end
 
   test "the reconcile read must be an idempotent read" do
@@ -284,7 +285,11 @@ defmodule AshOperations.DeclarationTest do
         param :labels, {:array, :string}
       end
       """)
-      |> assert_refused("list: param :labels is `style: pipeDelimited` in #{@spec_path}")
+      |> assert_refused(
+        "list: param :labels is `style: pipeDelimited` in #{@spec_path}; only a `style: form` " <>
+          "list can be sent. Declare the param as a scalar the caller formats the spec's way, " <>
+          "or drop it."
+      )
     end
 
     test "is not judged when the spec does not list it as an array" do

@@ -18,7 +18,8 @@ defmodule AshOperations.Test.Transport do
          base_url: "http://widgets.test",
          auth: {:bearer, "synthetic-test-token"},
          headers: [{"x-widgets-version", "2026-01-01"}],
-         req_options: [plug: {Req.Test, __MODULE__}],
+         req_options:
+           [plug: {Req.Test, __MODULE__}] ++ Process.get(:operations_test_req_options, []),
          sleep: fn ms -> send(test_pid, {:slept, ms}) end,
          base_backoff_ms: 1,
          max_delay_ms: 5_000

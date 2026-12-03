@@ -96,18 +96,63 @@ defmodule AshOperationsTest do
     test "explode: false sends a list query param as one comma-joined value" do
       operation = Info.operation(Widgets, :list_widgets)
 
-      assert {:ok, %{query: [{"ids", "a"}, {"ids", "b"}, {"tags", "a,b"}]}} =
+      # The list reaches the transport as a list: one key, joined there.
+      assert {:ok, %{query: [{"ids", "a"}, {"ids", "b"}, {"tags", ["a", "b"]}]}} =
                Request.build(operation, %{ids: ["a", "b"], tags: ["a", "b"]})
 
-      # The transport form-encodes every query value, so the comma goes out as %2C: the
-      # same bytes a caller joining the list into one string sends.
+      # The separating comma is not encoded (OpenAPI `style: form, explode: false`).
       Req.Test.stub(@stub, fn conn ->
-        assert conn.query_string == "tags=a%2Cb"
+        assert conn.query_string == "tags=a,b"
         assert conn.query_params == %{"tags" => "a,b"}
         json(conn, 200, ~s({"data":[]}))
       end)
 
       assert {:ok, %{"data" => []}} = Widgets.list_widgets(%{tags: ["a", "b"]}, authorize?: false)
+    end
+
+    test "explode: false encodes each element, but not the comma between them" do
+      Req.Test.stub(@stub, fn conn ->
+        assert conn.query_string == "tags=a+b,c%26d%3De,%C3%A9%2F"
+        assert conn.query_params == %{"tags" => "a b,c&d=e,é/"}
+        json(conn, 200, ~s({"data":[]}))
+      end)
+
+      assert {:ok, %{"data" => []}} =
+               Widgets.list_widgets(%{tags: ["a b", "c&d=e", "é/"]}, authorize?: false)
+    end
+
+    test "every other query param is encoded as Req's `params:` encodes it" do
+      expected =
+        URI.encode_query([
+          {"nameContains", "a b&c=d/é,"},
+          {"maxPageSize", "5"},
+          {"ids", "x,y"},
+          {"ids", "z+"}
+        ])
+
+      Req.Test.stub(@stub, fn conn ->
+        assert conn.query_string == expected
+        json(conn, 200, ~s({"data":[]}))
+      end)
+
+      assert {:ok, %{"data" => []}} =
+               Widgets.list_widgets(
+                 %{name_contains: "a b&c=d/é,", page_size: 5, ids: ["x,y", "z+"]},
+                 authorize?: false
+               )
+    end
+
+    test "a transport's req_options may not carry params:" do
+      # `Req` would decode and re-encode the query, the separating comma with it.
+      Process.put(:operations_test_req_options, params: [extra: "1"])
+      counter = counting_stub(fn conn, _ -> json(conn, 200, ~s({"data":[]})) end)
+
+      # The transport's `ArgumentError`, as Ash raises it from the action.
+      assert_raise Ash.Error.Unknown, ~r/:req_options must not carry :params/, fn ->
+        Widgets.list_widgets(%{tags: ["a", "b"]}, authorize?: false)
+      end
+
+      assert calls(counter) == 0
     end
 
     test "explode: false refuses an element that contains the separator" do
@@ -134,6 +179,32 @@ defmodule AshOperationsTest do
       # The caller learns which argument, never its value.
       assert %Error{reason: :bad_request, provider_code: "invalid_query_param:tags"} =
                Error.unwrap(error)
+
+      assert calls(counter) == 0
+    end
+
+    test "a list query param refuses a nil element" do
+      operation = Info.operation(Widgets, :list_widgets)
+
+      nil_element = fn name ->
+        {"invalid_query_param:#{name}",
+         "invalid value for query param #{name}: an element is nil"}
+      end
+
+      # Either form: a nil has no wire string (it would go out as "nil").
+      assert {:error, refused} = Request.build(operation, %{tags: ["a", nil]})
+      assert refused == nil_element.("tags")
+      assert {:error, refused} = Request.build(operation, %{ids: [nil]})
+      assert refused == nil_element.("ids")
+
+      # An omitted argument still sends nothing.
+      assert {:ok, %{query: []}} = Request.build(operation, %{tags: nil, ids: nil})
+
+      counter = counting_stub(fn conn, _ -> json(conn, 200, ~s({"data":[]})) end)
+
+      # Through the action, Ash refuses it when casting (`nil_items?` defaults to false).
+      assert {:error, %Ash.Error.Invalid{}} =
+               Widgets.list_widgets(%{tags: ["a", nil]}, authorize?: false)
 
       assert calls(counter) == 0
     end
