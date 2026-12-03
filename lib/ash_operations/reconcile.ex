@@ -5,12 +5,15 @@ defmodule AshOperations.Reconcile do
 
       case Reconcile.find(Provider.Api, :upload_file, %{name_contains: "ks-" <> run_id},
              fn body -> Enum.filter(body["data"], &(&1["name"] == name)) end,
-             actor: actor) do
+             actor: actor, context: %{execution_context: :live}) do
         {:ok, file} -> adopt(file)
         :none -> safe to send again
         {:many, files} -> keep one, delete the rest
         {:error, error} -> try later
       end
+
+  `opts` go to the read action, so pass the call's execution context in them
+  (`context: %{execution_context: :live}`); the read is refused without it.
 
   It never re-sends the ambiguous call itself. **Settle first**: a provider's
   list can lag a create by seconds, so call it only after the provider's settle

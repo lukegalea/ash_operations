@@ -22,6 +22,11 @@ defmodule AshOperations.Transport do
 
   `meta.correlation_id` names the call (a UUID, never derived from `meta.call`). A transport
   puts it on its telemetry and its errors, and reads nothing else to correlate a call.
+
+  `meta.execution_context` is the call's `AshOperations.ExecutionContext`. The section's
+  `transport` only ever sees `:live`. A section's `stub` implements this same behaviour and
+  sees `:scenario`, `:eval` or `:shadow`; it answers from the request alone and never
+  reaches outside the application.
   """
 
   alias AshOperations.Error
@@ -44,6 +49,7 @@ defmodule AshOperations.Transport do
           required(:response) => :json | :binary | :none,
           required(:telemetry_prefix) => [atom()],
           required(:correlation_id) => String.t(),
+          required(:execution_context) => AshOperations.ExecutionContext.t(),
           optional(:call) => call()
         }
 

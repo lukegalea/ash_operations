@@ -19,6 +19,9 @@ defmodule AshOperations.Info do
   @doc "The disclosure gate module, or nil."
   def disclosure_gate(resource), do: Extension.get_opt(resource, [:operations], :disclosure_gate)
 
+  @doc "The stub module that answers outside `:live`, or nil."
+  def stub(resource), do: Extension.get_opt(resource, [:operations], :stub)
+
   @doc "The telemetry span prefix."
   def telemetry_prefix(resource),
     do: Extension.get_opt(resource, [:operations], :telemetry_prefix, [:operations, :request])

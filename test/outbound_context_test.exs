@@ -35,13 +35,19 @@ defmodule AshOperations.OutboundContextTest do
     Req.Test.stub(@stub, fn _conn -> flunk("nothing may be sent") end)
 
     assert {:error, error} =
-             Hooks.deliver(%{destination: "unknown", event: "e1"}, authorize?: false)
+             Hooks.deliver(%{destination: "unknown", event: "e1"},
+               authorize?: false,
+               context: %{execution_context: :live}
+             )
 
     assert %Error{reason: :not_configured, provider: :hooks, operation: :deliver} =
              Error.unwrap(error)
 
     assert {:error, error} =
-             Hooks.deliver(%{destination: "refused", event: "e1"}, authorize?: false)
+             Hooks.deliver(%{destination: "refused", event: "e1"},
+               authorize?: false,
+               context: %{execution_context: :live}
+             )
 
     assert %Error{reason: :disclosure_refused, provider_code: "destination_refused"} =
              Error.unwrap(error)
@@ -58,7 +64,12 @@ defmodule AshOperations.OutboundContextTest do
         flunk("the redirect was followed")
     end)
 
-    assert {:error, error} = Hooks.deliver(%{destination: "a", event: "e1"}, authorize?: false)
+    assert {:error, error} =
+             Hooks.deliver(%{destination: "a", event: "e1"},
+               authorize?: false,
+               context: %{execution_context: :live}
+             )
+
     assert %Error{reason: :bad_request, status: 307} = Error.unwrap(error)
   end
 
@@ -70,7 +81,8 @@ defmodule AshOperations.OutboundContextTest do
              Hooks.deliver(%{destination: "a", event: "e1"},
                actor: actor,
                tenant: "tenant-1",
-               authorize?: false
+               authorize?: false,
+               context: %{execution_context: :live}
              )
 
     assert_received {:config_call, call}
@@ -94,14 +106,21 @@ defmodule AshOperations.OutboundContextTest do
     end)
 
     assert {:ok, %{}} =
-             Hooks.deliver(%{destination: "secret-place", event: "e1"}, authorize?: false)
+             Hooks.deliver(%{destination: "secret-place", event: "e1"},
+               authorize?: false,
+               context: %{execution_context: :live}
+             )
 
     Req.Test.stub(@stub, fn conn ->
       assert conn.query_string == ""
       json(conn, "{}")
     end)
 
-    assert {:ok, %{}} = Hooks.peek(%{destination: "secret-place"}, authorize?: false)
+    assert {:ok, %{}} =
+             Hooks.peek(%{destination: "secret-place"},
+               authorize?: false,
+               context: %{execution_context: :live}
+             )
 
     # It is an argument of the action, so it is cast and required like any other.
     action = Ash.Resource.Info.action(Hooks, :deliver)
@@ -128,7 +147,10 @@ defmodule AshOperations.OutboundContextTest do
     data = %{"amount" => Decimal.new("10.50"), "names" => ["a", "é"], "nested" => %{"k" => nil}}
 
     assert {:ok, %{}} =
-             Hooks.deliver(%{destination: "a", event: "e1", data: data}, authorize?: false)
+             Hooks.deliver(%{destination: "a", event: "e1", data: data},
+               authorize?: false,
+               context: %{execution_context: :live}
+             )
 
     assert_received {:signed, bytes}
     assert Jason.decode!(bytes)["data"]["names"] == ["a", "é"]
@@ -140,7 +162,12 @@ defmodule AshOperations.OutboundContextTest do
       json(conn, "{}")
     end)
 
-    assert {:ok, %{}} = Hooks.peek(%{destination: "a"}, authorize?: false)
+    assert {:ok, %{}} =
+             Hooks.peek(%{destination: "a"},
+               authorize?: false,
+               context: %{execution_context: :live}
+             )
+
     assert_received {:signed, ""}
   end
 
@@ -159,7 +186,12 @@ defmodule AshOperations.OutboundContextTest do
         else: ok(conn)
     end)
 
-    assert {:ok, %{}} = Hooks.deliver(%{destination: "a", event: "e1"}, authorize?: false)
+    assert {:ok, %{}} =
+             Hooks.deliver(%{destination: "a", event: "e1"},
+               authorize?: false,
+               context: %{execution_context: :live}
+             )
+
     assert :counters.get(counter, 1) == 2
 
     assert_received {:attempt, raw, [signature]}
