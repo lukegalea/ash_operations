@@ -13,6 +13,14 @@
 
 ### Added
 
+- A call names itself. `meta.correlation_id` (a UUID per call, beside `meta.call` and never taken
+  from it) is on the request's telemetry (`:start`, `:stop`, `:exception`) and in a new
+  `AshOperations.Error` field `correlation_id`, on every error the call returns, including the
+  ones that send nothing (`:bad_request`, `:disclosure_refused`, `:not_configured`). A caller
+  that already has an id passes it as `context: %{correlation_id: uuid}`; anything that is not a
+  UUID fails the call with `:bad_request` and `provider_code` `"invalid_correlation_id"`, nothing
+  sent. The provider's `x-request-id` response header is the `request_id` on the `:stop` event
+  and on an error whose `classify/1` set none; a successful response map carries it too.
 - `AshOperations.SignedLink.fetch/2`: fetches a provider's signed storage link (a presigned S3 or
   signed GCS URL) with no credentials and no headers of ours. `https` only, a caller allow-list
   checked before any request, no redirect, no retry, the body streamed under a byte cap, nothing

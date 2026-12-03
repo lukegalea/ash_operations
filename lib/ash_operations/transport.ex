@@ -19,6 +19,9 @@ defmodule AshOperations.Transport do
   `context_params`, the values of the operation's `in: :context` params by name.
   None of it is on the request. Treat it as input for choosing a destination or a
   credential; never copy it into telemetry or an error.
+
+  `meta.correlation_id` names the call (a UUID, never derived from `meta.call`). A transport
+  puts it on its telemetry and its errors, and reads nothing else to correlate a call.
   """
 
   alias AshOperations.Error
@@ -40,6 +43,7 @@ defmodule AshOperations.Transport do
           optional(:max_attempts) => pos_integer() | nil,
           required(:response) => :json | :binary | :none,
           required(:telemetry_prefix) => [atom()],
+          required(:correlation_id) => String.t(),
           optional(:call) => call()
         }
 
@@ -49,7 +53,12 @@ defmodule AshOperations.Transport do
           context_params: %{optional(atom()) => term()}
         }
 
-  @type response :: %{status: pos_integer(), body: term(), headers: map()}
+  @type response :: %{
+          required(:status) => pos_integer(),
+          required(:body) => term(),
+          required(:headers) => map(),
+          optional(:request_id) => String.t() | nil
+        }
 
   @callback request(request(), meta()) :: {:ok, response()} | {:error, Error.t()}
 end

@@ -22,7 +22,8 @@ defmodule AshOperations.Error do
 
   Fields carry **no response body and no credential**: `status`,
   `provider_code` (an error *code*, never a message), `request_id` (the
-  provider's id for support), `retry_after_ms`.
+  provider's id for the request, for support), `correlation_id` (the call's own id, a UUID:
+  the same one the request's telemetry carries), `retry_after_ms`.
   """
 
   use Splode.Error,
@@ -33,6 +34,7 @@ defmodule AshOperations.Error do
       :status,
       :provider_code,
       :request_id,
+      :correlation_id,
       :retry_after_ms
     ],
     class: :unknown
@@ -65,6 +67,7 @@ defmodule AshOperations.Error do
       error.status && "status=#{error.status}",
       error.provider_code && "code=#{error.provider_code}",
       error.request_id && "request_id=#{error.request_id}",
+      error.correlation_id && "correlation_id=#{error.correlation_id}",
       error.retry_after_ms && "retry_after_ms=#{error.retry_after_ms}"
     ]
     |> Enum.reject(&(&1 in [nil, false]))

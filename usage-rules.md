@@ -51,7 +51,8 @@ declaring anything.
   `config/1` when the destination or credential depends on the call (`meta.call` holds the actor,
   tenant and `in: :context` params); override `classify/1` to read the provider's error code and
   request id. Never copy a message or body into the classification, and never copy `meta.call`
-  into telemetry or an error.
+  into telemetry or an error. Correlate a call by `meta.correlation_id` (a UUID, on telemetry and
+  on every error), never by anything in `meta.call`.
 - Implement `sign/3` to sign a request: it receives the exact body bytes sent and returns headers.
 - Set `redirect: false` in the config when sending to an address you vetted yourself.
 - In tests, pass `req_options: [plug: {Req.Test, MyTransport}]` and a `sleep:` function.
