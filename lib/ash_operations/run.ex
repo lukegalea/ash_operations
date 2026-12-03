@@ -2,13 +2,21 @@ defmodule AshOperations.Run do
   @moduledoc """
   The run step of every generated operation action:
 
-  1. Build the request from the declaration and the cast arguments. An argument
+  1. Read the call's execution context from the action's context
+     (`context: %{execution_context: :live}`, see `AshOperations.ExecutionContext`).
+     `:live` goes to the section's `transport`. `:scenario`, `:eval` and `:shadow` go to
+     its `stub`, or fail with reason `:effect_refused` and `provider_code` `"not_live"`
+     when none is declared. A missing, unknown or unreadable context fails with
+     `:effect_refused` whether a stub is declared or not: it is never assumed live.
+     A refusal sends nothing.
+  2. Build the request from the declaration and the cast arguments. An argument
      that cannot go on the wire fails with reason `:bad_request`, its
      `provider_code` naming the argument (`AshOperations.Request`).
-  2. For `discloses? true`, ask the section's disclosure gate, with the action's
-     context. A refusal sends nothing.
-  3. Hand the request to the section's transport, with the call in `meta.call`:
-     the action's actor and tenant, and the values of its `in: :context` params.
+  3. For `discloses? true`, ask the section's disclosure gate, with the action's
+     context, in every execution context. A refusal sends nothing.
+  4. Hand the request to the transport (or the stub), with the call in `meta.call`:
+     the action's actor and tenant, and the values of its `in: :context` params; and
+     the execution context in `meta.execution_context`.
 
   Every call gets a `correlation_id` in `meta` (beside `meta.call`, never inside it): a UUID
   made for the call, or the one the caller put in the action's context
@@ -23,7 +31,7 @@ defmodule AshOperations.Run do
 
   use Ash.Resource.Actions.Implementation
 
-  alias AshOperations.{Error, Info, Param, Request}
+  alias AshOperations.{Error, ExecutionContext, Info, Param, Request}
 
   @impl true
   def run(input, opts, context) do
@@ -37,11 +45,35 @@ defmodule AshOperations.Run do
            base
            |> Map.put(:correlation_id, correlation_id)
            |> Map.put(:call, call(operation, input.arguments, context)),
+         {:ok, execution_context, sender} <- sender(resource, input.context, meta),
+         meta = Map.put(meta, :execution_context, execution_context),
          {:ok, request} <- build(operation, input.arguments, meta),
          :ok <- gate(resource, operation, input.arguments, context, meta),
-         {:ok, %{body: body}} <- Info.transport(resource).request(request, meta) do
+         {:ok, %{body: body}} <- sender.request(request, meta) do
       {:ok, body}
     end
+  end
+
+  # Who answers the call: the transport for `:live`, the declared stub for any other
+  # context. Without a stub, or without a usable context, nobody does.
+  defp sender(resource, context, meta) do
+    case ExecutionContext.read(context) do
+      {:ok, :live} ->
+        {:ok, :live, Info.transport(resource)}
+
+      {:ok, execution_context} ->
+        case Info.stub(resource) do
+          nil -> {:error, refused("not_live", execution_context, meta)}
+          stub -> {:ok, execution_context, stub}
+        end
+
+      {:error, problem} ->
+        {:error, refused("execution_context_#{problem}", nil, meta)}
+    end
+  end
+
+  defp refused(code, execution_context, meta) do
+    %{error(:effect_refused, code, meta) | execution_context: execution_context}
   end
 
   defp correlation_id(context, meta) do

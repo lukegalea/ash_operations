@@ -62,10 +62,14 @@ defmodule Acme.Widgets do
   end
 end
 
-{:ok, body} = Acme.Widgets.create_widget(%{name: "sprocket"}, actor: actor)
+{:ok, body} =
+  Acme.Widgets.create_widget(%{name: "sprocket"},
+    actor: actor,
+    context: %{execution_context: :live}
+  )
 
 case AshOperations.Error.reason(error) do
-  :ambiguous -> AshOperations.Reconcile.find(Acme.Widgets, :create_widget, %{name_contains: "sprocket"}, &(&1["data"]))
+  :ambiguous -> AshOperations.Reconcile.find(Acme.Widgets, :create_widget, %{name_contains: "sprocket"}, &(&1["data"]), actor: actor, context: %{execution_context: :live})
   :rate_limited -> :snooze
   _ -> :fail
 end

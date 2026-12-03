@@ -84,16 +84,28 @@ A `POST` is not idempotent, so it must name the read that finds what it may have
 ## 5. Call them
 
 ```elixir
-{:ok, body} = Acme.Widgets.create_widget(%{name: "sprocket"}, actor: actor)
+{:ok, body} =
+  Acme.Widgets.create_widget(%{name: "sprocket"},
+    actor: actor,
+    context: %{execution_context: :live}
+  )
 ```
 
-Calls go through the resource's policies, your actor and your tenant. Failures are typed; read the
+Calls go through the resource's policies, your actor and your tenant. Every call says which
+execution context it is made in. Only a `:live` call reaches the provider; a call with no
+`execution_context` is refused with reason `:effect_refused` and sends nothing. Set it where your
+live work starts and pass it along. A call made in `:scenario`, `:eval` or `:shadow` is answered
+by the section's `stub`, a module implementing `AshOperations.Transport` that answers from the
+request alone, or refused when there is none (`AshOperations.ExecutionContext`). Failures are typed; read the
 reason with `AshOperations.Error.reason/1`:
 
 ```elixir
 case AshOperations.Error.reason(error) do
   :ambiguous ->
-    AshOperations.Reconcile.find(Acme.Widgets, :create_widget, %{name_contains: "sprocket"}, & &1["data"])
+    AshOperations.Reconcile.find(Acme.Widgets, :create_widget, %{name_contains: "sprocket"}, & &1["data"],
+      actor: actor,
+      context: %{execution_context: :live}
+    )
 
   :rate_limited -> :snooze
   _ -> :fail

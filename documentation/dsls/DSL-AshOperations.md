@@ -52,13 +52,18 @@ same name. The action returns the provider's decoded body.
     `disclosure_gate` before any byte leaves; a refusal sends nothing.
   * **Effects are declared.** `effect` (`:read` or `:write`, defaulted from the
     method) is carried into telemetry.
+  * **Only live calls go out.** A call reads its execution context from the action's
+    context (`context: %{execution_context: :live}`). Outside `:live` the section's
+    `stub` answers, or the call fails with reason `:effect_refused`. A missing, unknown
+    or unreadable context is refused, stub or not: it is never assumed live
+    (`AshOperations.ExecutionContext`).
   * **The transport sees the call.** `meta.call` carries the action's actor, its
     tenant and the values of its `in: :context` params, so a transport can choose a
     per-call destination or credential (`c:AshOperations.Http.config/1`) without
     any of it becoming a request field.
 
-The core names no host module: the host supplies the transport, the gate and
-the resource's policies. That keeps it promotable to a package.
+The core names no host module: the host supplies the transport, the stub, the gate
+and the resource's policies. That keeps it promotable to a package.
 
 
 ## operations
@@ -81,6 +86,7 @@ Declared provider operations, one generic action each.
 | [`spec`](#operations-spec){: #operations-spec } | `String.t` |  | Path, relative to the project root, of the vendored OpenAPI 3.x JSON document. Every operation must exist in it, and a list query param it lists as an array must be declared with its `explode`. |
 | [`spec_sha256`](#operations-spec_sha256){: #operations-spec_sha256 } | `String.t` |  | Lowercase hex sha-256 of the `spec` file. Required with `spec`. |
 | [`disclosure_gate`](#operations-disclosure_gate){: #operations-disclosure_gate } | `module` |  | Consulted before every `discloses? true` operation sends anything. |
+| [`stub`](#operations-stub){: #operations-stub } | `module` |  | What answers a call made in the `:scenario`, `:eval` or `:shadow` execution context, in place of `transport`. It receives the same built request and `meta` (with `meta.execution_context`) and must never reach outside the application. Without it, such a call fails with reason `:effect_refused`. It never answers a call whose context is missing, unknown or unreadable. See `AshOperations.ExecutionContext`. |
 | [`telemetry_prefix`](#operations-telemetry_prefix){: #operations-telemetry_prefix } | `list(atom)` | `[:operations, :request]` | Prefix of the `:start`, `:stop` and `:exception` span events. |
 
 
