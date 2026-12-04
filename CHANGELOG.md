@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Clear the `mix hex.audit` advisories: ash 3.39.1 (EEF-CVE-2026-126333, EEF-CVE-2026-135701, EEF-CVE-2026-137159, EEF-CVE-2026-140867) and yaml_elixir 2.13.0 (EEF-CVE-2026-140436).
 - The installer's documentation helper moved out of the `Mix.Tasks` namespace, so generated task
   listings no longer show it as a task.
 - The webhook ingress answers 408 when the body read times out. Bandit raises with an atom
