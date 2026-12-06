@@ -84,7 +84,7 @@ defmodule AshOperations.MixProject do
 
     a2ui ++
       [
-        {:ash, "~> 3.37"},
+        {:ash, "~> 3.39"},
         {:spark, "~> 2.7"},
         {:splode, "~> 0.3"},
         {:req, "~> 0.5"},
