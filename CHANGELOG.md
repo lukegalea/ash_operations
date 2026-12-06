@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Breaking changes
+
+- Only live calls go out. A call reads its execution context from the action's context
+  (`context: %{execution_context: :live}`; `AshOperations.ExecutionContext`). `:live` goes to the
+  section's `transport`. `:scenario`, `:eval` and `:shadow` go to the section's new `stub` option,
+  a module implementing `AshOperations.Transport` that answers from the request alone, or fail
+  with the new reason `:effect_refused` and `provider_code` `"not_live"` when no stub is declared.
+  A missing, unknown or unreadable context (`nil`, a value outside the four, a struct such as
+  `%Ash.NotLoaded{}` or `%Ash.ForbiddenField{}`, an `{:error, _}`) fails with `:effect_refused`
+  and `provider_code` `"execution_context_missing"`, `"execution_context_unknown"` or
+  `"execution_context_unreadable"`, stub or not. Nothing is sent and neither the stub nor the
+  disclosure gate is asked. `AshOperations.Error` has a new `execution_context` field, and the
+  transport's `meta` a new `execution_context` key.
+
+  **To upgrade**, pass `context: %{execution_context: :live}` on every call your live work makes,
+  `AshOperations.Reconcile.find/5` included. A call without it is refused.
+
 - Clear the `mix hex.audit` advisories: ash 3.39.1 (EEF-CVE-2026-126333, EEF-CVE-2026-135701, EEF-CVE-2026-137159, EEF-CVE-2026-140867) and yaml_elixir 2.13.0 (EEF-CVE-2026-140436).
 - The installer's documentation helper moved out of the `Mix.Tasks` namespace, so generated task
   listings no longer show it as a task.

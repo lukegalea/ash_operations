@@ -45,7 +45,11 @@ defmodule AshOperations.CorrelationTest do
         json(conn, 200, ~s({"id":"w1"}), [{"x-request-id", "req-abc"}])
       end)
 
-      assert {:ok, _} = Widgets.get_widget(%{widget_id: "w1"}, authorize?: false)
+      assert {:ok, _} =
+               Widgets.get_widget(%{widget_id: "w1"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
 
       assert_received {:telemetry, :start, %{correlation_id: id}}
       assert uuid?(id)
@@ -56,7 +60,12 @@ defmodule AshOperations.CorrelationTest do
       attach([:operations_test, :request])
       Req.Test.stub(@stub, fn conn -> json(conn, 200, ~s({"id":"w1"})) end)
 
-      assert {:ok, _} = Widgets.get_widget(%{widget_id: "w1"}, authorize?: false)
+      assert {:ok, _} =
+               Widgets.get_widget(%{widget_id: "w1"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
+
       assert_received {:telemetry, :stop, %{request_id: nil}}
     end
 
@@ -64,8 +73,17 @@ defmodule AshOperations.CorrelationTest do
       attach([:operations_test, :request])
       Req.Test.stub(@stub, fn conn -> json(conn, 200, ~s({"id":"w1"})) end)
 
-      assert {:ok, _} = Widgets.get_widget(%{widget_id: "w1"}, authorize?: false)
-      assert {:ok, _} = Widgets.get_widget(%{widget_id: "w1"}, authorize?: false)
+      assert {:ok, _} =
+               Widgets.get_widget(%{widget_id: "w1"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
+
+      assert {:ok, _} =
+               Widgets.get_widget(%{widget_id: "w1"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
 
       assert_received {:telemetry, :stop, %{correlation_id: first}}
       assert_received {:telemetry, :stop, %{correlation_id: second}}
@@ -80,7 +98,7 @@ defmodule AshOperations.CorrelationTest do
       assert {:ok, _} =
                Widgets.get_widget(%{widget_id: "w1"},
                  authorize?: false,
-                 context: %{correlation_id: mine}
+                 context: %{execution_context: :live, correlation_id: mine}
                )
 
       assert_received {:telemetry, :start, %{correlation_id: ^mine}}
@@ -93,7 +111,12 @@ defmodule AshOperations.CorrelationTest do
       attach([:operations_test, :request])
       Req.Test.stub(@stub, fn conn -> json(conn, 404, ~s({"code":"NOT_FOUND"})) end)
 
-      assert {:error, error} = Widgets.get_widget(%{widget_id: "w1"}, authorize?: false)
+      assert {:error, error} =
+               Widgets.get_widget(%{widget_id: "w1"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
+
       assert %Error{reason: :not_found, correlation_id: id} = Error.unwrap(error)
       assert uuid?(id)
       assert_received {:telemetry, :stop, %{correlation_id: ^id, reason: :not_found}}
@@ -104,7 +127,12 @@ defmodule AshOperations.CorrelationTest do
         json(conn, 404, ~s({"code":"NOT_FOUND"}), [{"x-request-id", "req-404"}])
       end)
 
-      assert {:error, error} = Widgets.get_widget(%{widget_id: "w1"}, authorize?: false)
+      assert {:error, error} =
+               Widgets.get_widget(%{widget_id: "w1"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
+
       assert %Error{request_id: "req-404"} = Error.unwrap(error)
     end
 
@@ -112,7 +140,12 @@ defmodule AshOperations.CorrelationTest do
       attach([:operations_test, :request])
       Req.Test.stub(@stub, fn conn -> Req.Test.transport_error(conn, :econnrefused) end)
 
-      assert {:error, error} = Widgets.get_widget(%{widget_id: "w1"}, authorize?: false)
+      assert {:error, error} =
+               Widgets.get_widget(%{widget_id: "w1"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
+
       assert %Error{reason: :transport, correlation_id: id, request_id: nil} = Error.unwrap(error)
       assert_received {:telemetry, :stop, %{correlation_id: ^id, request_id: nil}}
     end
@@ -122,7 +155,10 @@ defmodule AshOperations.CorrelationTest do
       Req.Test.stub(HooksTransport, fn _conn -> flunk("nothing may be sent") end)
 
       assert {:error, error} =
-               Hooks.deliver(%{destination: "unknown", event: "e1"}, authorize?: false)
+               Hooks.deliver(%{destination: "unknown", event: "e1"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
 
       assert %Error{reason: :not_configured, correlation_id: id} = Error.unwrap(error)
       assert_received {:telemetry, :stop, %{correlation_id: ^id}}
@@ -132,21 +168,35 @@ defmodule AshOperations.CorrelationTest do
       Req.Test.stub(@stub, fn _conn -> flunk("nothing may be sent") end)
 
       assert {:error, error} =
-               Widgets.create_widget(%{name: "w", disclosure_ref: "refuse"}, authorize?: false)
+               Widgets.create_widget(%{name: "w", disclosure_ref: "refuse"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
 
       assert %Error{reason: :disclosure_refused, correlation_id: id} = Error.unwrap(error)
       assert uuid?(id)
     end
 
     test "arguments that cannot build a request carry the id" do
-      assert {:error, error} = Widgets.get_widget(%{widget_id: ".."}, authorize?: false)
+      assert {:error, error} =
+               Widgets.get_widget(%{widget_id: ".."},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
+
       assert %Error{reason: :bad_request, correlation_id: id} = Error.unwrap(error)
       assert uuid?(id)
     end
 
     test "the message names the correlation id" do
       Req.Test.stub(@stub, fn conn -> json(conn, 404, ~s({})) end)
-      assert {:error, error} = Widgets.get_widget(%{widget_id: "w1"}, authorize?: false)
+
+      assert {:error, error} =
+               Widgets.get_widget(%{widget_id: "w1"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
+
       %Error{correlation_id: id} = unwrapped = Error.unwrap(error)
       assert Exception.message(unwrapped) =~ "correlation_id=#{id}"
     end
@@ -165,7 +215,10 @@ defmodule AshOperations.CorrelationTest do
         assert {:error, error} =
                  Widgets.get_widget(%{widget_id: "w1"},
                    authorize?: false,
-                   context: %{correlation_id: unquote(Macro.escape(value))}
+                   context: %{
+                     execution_context: :live,
+                     correlation_id: unquote(Macro.escape(value))
+                   }
                  )
 
         unwrapped = Error.unwrap(error)
@@ -186,7 +239,8 @@ defmodule AshOperations.CorrelationTest do
                Hooks.deliver(%{destination: "a", event: "e1"},
                  actor: actor,
                  tenant: "tenant-pii-1",
-                 authorize?: false
+                 authorize?: false,
+                 context: %{execution_context: :live}
                )
 
       assert_received {:config_call, call}

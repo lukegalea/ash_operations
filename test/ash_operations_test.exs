@@ -78,7 +78,10 @@ defmodule AshOperationsTest do
       end)
 
       assert {:ok, %{"data" => [widget]}} =
-               Widgets.list_widgets(%{name_contains: "ks-1", page_size: 5}, authorize?: false)
+               Widgets.list_widgets(%{name_contains: "ks-1", page_size: 5},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
 
       assert widget["price"] == Decimal.new("1899.10")
       assert widget["qty"] == 980
@@ -90,7 +93,11 @@ defmodule AshOperationsTest do
         json(conn, 200, ~s({"data":[]}))
       end)
 
-      assert {:ok, %{"data" => []}} = Widgets.list_widgets(%{ids: ["a", "b"]}, authorize?: false)
+      assert {:ok, %{"data" => []}} =
+               Widgets.list_widgets(%{ids: ["a", "b"]},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
     end
 
     test "explode: false sends a list query param as one comma-joined value" do
@@ -107,7 +114,11 @@ defmodule AshOperationsTest do
         json(conn, 200, ~s({"data":[]}))
       end)
 
-      assert {:ok, %{"data" => []}} = Widgets.list_widgets(%{tags: ["a", "b"]}, authorize?: false)
+      assert {:ok, %{"data" => []}} =
+               Widgets.list_widgets(%{tags: ["a", "b"]},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
     end
 
     test "explode: false encodes each element, but not the comma between them" do
@@ -118,7 +129,10 @@ defmodule AshOperationsTest do
       end)
 
       assert {:ok, %{"data" => []}} =
-               Widgets.list_widgets(%{tags: ["a b", "c&d=e", "é/"]}, authorize?: false)
+               Widgets.list_widgets(%{tags: ["a b", "c&d=e", "é/"]},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
     end
 
     test "every other query param is encoded as Req's `params:` encodes it" do
@@ -138,7 +152,8 @@ defmodule AshOperationsTest do
       assert {:ok, %{"data" => []}} =
                Widgets.list_widgets(
                  %{name_contains: "a b&c=d/é,", page_size: 5, ids: ["x,y", "z+"]},
-                 authorize?: false
+                 authorize?: false,
+                 context: %{execution_context: :live}
                )
     end
 
@@ -149,7 +164,10 @@ defmodule AshOperationsTest do
 
       # The transport's `ArgumentError`, as Ash raises it from the action.
       assert_raise Ash.Error.Unknown, ~r/:req_options must not carry :params/, fn ->
-        Widgets.list_widgets(%{tags: ["a", "b"]}, authorize?: false)
+        Widgets.list_widgets(%{tags: ["a", "b"]},
+          authorize?: false,
+          context: %{execution_context: :live}
+        )
       end
 
       assert calls(counter) == 0
@@ -172,9 +190,16 @@ defmodule AshOperationsTest do
       # `explode: false` is declared on list types only, so a string joined by the
       # caller is refused when the argument is cast and never reaches the builder.
       assert {:error, %Ash.Error.Invalid{}} =
-               Widgets.list_widgets(%{tags: "a,b"}, authorize?: false)
+               Widgets.list_widgets(%{tags: "a,b"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
 
-      assert {:error, error} = Widgets.list_widgets(%{tags: ["a,b"]}, authorize?: false)
+      assert {:error, error} =
+               Widgets.list_widgets(%{tags: ["a,b"]},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
 
       # The caller learns which argument, never its value.
       assert %Error{reason: :bad_request, provider_code: "invalid_query_param:tags"} =
@@ -204,7 +229,10 @@ defmodule AshOperationsTest do
 
       # Through the action, Ash refuses it when casting (`nil_items?` defaults to false).
       assert {:error, %Ash.Error.Invalid{}} =
-               Widgets.list_widgets(%{tags: ["a", nil]}, authorize?: false)
+               Widgets.list_widgets(%{tags: ["a", nil]},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
 
       assert calls(counter) == 0
     end
@@ -222,7 +250,10 @@ defmodule AshOperationsTest do
       end)
 
       assert {:ok, %{"data" => []}} =
-               Widgets.list_widgets(%{ids: ["a,b", "c"]}, authorize?: false)
+               Widgets.list_widgets(%{ids: ["a,b", "c"]},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
     end
 
     test "a path argument is exactly one encoded segment" do
@@ -231,8 +262,17 @@ defmodule AshOperationsTest do
         json(conn, 200, ~s({"id":"x"}))
       end)
 
-      assert {:ok, %{"id" => "x"}} = Widgets.get_widget(%{widget_id: "a/../b"}, authorize?: false)
-      assert {:error, error} = Widgets.get_widget(%{widget_id: ".."}, authorize?: false)
+      assert {:ok, %{"id" => "x"}} =
+               Widgets.get_widget(%{widget_id: "a/../b"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
+
+      assert {:error, error} =
+               Widgets.get_widget(%{widget_id: ".."},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
 
       assert %Error{reason: :bad_request, provider_code: "invalid_path_param:widget_id"} =
                Error.unwrap(error)
@@ -249,7 +289,8 @@ defmodule AshOperationsTest do
       assert {:ok, %{"id" => "w2"}} =
                Widgets.create_widget(
                  %{name: "w", price: Decimal.new("0.1"), settings: %{a: 1}, disclosure_ref: "ok"},
-                 authorize?: false
+                 authorize?: false,
+                 context: %{execution_context: :live}
                )
     end
 
@@ -268,14 +309,20 @@ defmodule AshOperationsTest do
       file = %{content: "%PDF-synthetic", filename: "ks-123.pdf", content_type: "application/pdf"}
 
       assert {:ok, %{"id" => "file_1"}} =
-               Widgets.upload_widget(%{file: file, password: "pdf-pass"}, authorize?: false)
+               Widgets.upload_widget(%{file: file, password: "pdf-pass"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
     end
 
     test "a part that is neither a string nor a file is refused, naming the part" do
       counter = counting_stub(fn conn, _ -> json(conn, 200, ~s({"id":"file_1"})) end)
 
       assert {:error, error} =
-               Widgets.upload_widget(%{file: %{content: "%PDF-synthetic"}}, authorize?: false)
+               Widgets.upload_widget(%{file: %{content: "%PDF-synthetic"}},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
 
       assert %Error{reason: :bad_request, provider_code: "invalid_part:file"} =
                Error.unwrap(error)
@@ -295,9 +342,16 @@ defmodule AshOperationsTest do
       end)
 
       assert {:ok, %{"content" => "%PDF", "content_type" => "application/pdf" <> _}} =
-               Widgets.get_widget_content(%{widget_id: "w1"}, authorize?: false)
+               Widgets.get_widget_content(%{widget_id: "w1"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
 
-      assert {:ok, %{}} = Widgets.delete_widget(%{widget_id: "w1"}, authorize?: false)
+      assert {:ok, %{}} =
+               Widgets.delete_widget(%{widget_id: "w1"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
     end
   end
 
@@ -314,7 +368,9 @@ defmodule AshOperationsTest do
             json(conn, 200, ~s({"data":[]}))
         end)
 
-      assert {:ok, _} = Widgets.list_widgets(%{}, authorize?: false)
+      assert {:ok, _} =
+               Widgets.list_widgets(%{}, authorize?: false, context: %{execution_context: :live})
+
       assert_received {:slept, 2000}
       assert calls(counter) == 2
     end
@@ -326,7 +382,9 @@ defmodule AshOperationsTest do
         |> json(429, ~s({"code":"RATE_LIMIT_EXCEEDED"}))
       end)
 
-      assert {:error, error} = Widgets.list_widgets(%{}, authorize?: false)
+      assert {:error, error} =
+               Widgets.list_widgets(%{}, authorize?: false, context: %{execution_context: :live})
+
       assert %Error{reason: :rate_limited, retry_after_ms: 600_000} = Error.unwrap(error)
       refute_received {:slept, _}
     end
@@ -338,7 +396,12 @@ defmodule AshOperationsTest do
           conn, _ -> json(conn, 200, ~s({"id":"w1"}))
         end)
 
-      assert {:ok, %{"id" => "w1"}} = Widgets.get_widget(%{widget_id: "w1"}, authorize?: false)
+      assert {:ok, %{"id" => "w1"}} =
+               Widgets.get_widget(%{widget_id: "w1"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
+
       assert calls(counter) == 3
     end
 
@@ -349,7 +412,10 @@ defmodule AshOperationsTest do
         end)
 
       assert {:error, error} =
-               Widgets.create_widget(%{name: "w", disclosure_ref: "ok"}, authorize?: false)
+               Widgets.create_widget(%{name: "w", disclosure_ref: "ok"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
 
       assert %Error{
                reason: :ambiguous,
@@ -366,7 +432,10 @@ defmodule AshOperationsTest do
       counter = counting_stub(fn conn, _ -> Req.Test.transport_error(conn, :timeout) end)
 
       assert {:error, error} =
-               Widgets.create_widget(%{name: "w", disclosure_ref: "ok"}, authorize?: false)
+               Widgets.create_widget(%{name: "w", disclosure_ref: "ok"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
 
       assert Error.reason(error) == :ambiguous
       assert calls(counter) == 1
@@ -380,7 +449,10 @@ defmodule AshOperationsTest do
         end)
 
       assert {:ok, %{"id" => "w3"}} =
-               Widgets.create_widget(%{name: "w", disclosure_ref: "ok"}, authorize?: false)
+               Widgets.create_widget(%{name: "w", disclosure_ref: "ok"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
 
       assert calls(counter) == 2
     end
@@ -393,14 +465,24 @@ defmodule AshOperationsTest do
           |> json(429, ~s({"code":"RATE_LIMIT_EXCEEDED"}))
         end)
 
-      assert {:error, error} = Widgets.get_widget_content(%{widget_id: "w1"}, authorize?: false)
+      assert {:error, error} =
+               Widgets.get_widget_content(%{widget_id: "w1"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
+
       assert Error.reason(error) == :rate_limited
       assert calls(counter) == 1
       refute_received {:slept, _}
 
       counter = counting_stub(fn conn, _ -> json(conn, 503, ~s({"code":"UNAVAILABLE"})) end)
 
-      assert {:error, error} = Widgets.get_widget_content(%{widget_id: "w1"}, authorize?: false)
+      assert {:error, error} =
+               Widgets.get_widget_content(%{widget_id: "w1"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
+
       assert Error.reason(error) == :server_error
       assert calls(counter) == 1
     end
@@ -408,7 +490,12 @@ defmodule AshOperationsTest do
     test "an idempotent timeout is retried, then reported as :timeout" do
       counter = counting_stub(fn conn, _ -> Req.Test.transport_error(conn, :timeout) end)
 
-      assert {:error, error} = Widgets.get_widget(%{widget_id: "w1"}, authorize?: false)
+      assert {:error, error} =
+               Widgets.get_widget(%{widget_id: "w1"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
+
       assert Error.reason(error) == :timeout
       assert calls(counter) == 3
     end
@@ -422,7 +509,11 @@ defmodule AshOperationsTest do
         )
       end)
 
-      assert {:error, error} = Widgets.get_widget(%{widget_id: "w9"}, authorize?: false)
+      assert {:error, error} =
+               Widgets.get_widget(%{widget_id: "w9"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
 
       assert %Error{
                reason: :not_found,
@@ -439,7 +530,9 @@ defmodule AshOperationsTest do
       Process.put(:operations_test_unconfigured, true)
       counter = counting_stub(fn conn, _ -> json(conn, 200, "{}") end)
 
-      assert {:error, error} = Widgets.list_widgets(%{}, authorize?: false)
+      assert {:error, error} =
+               Widgets.list_widgets(%{}, authorize?: false, context: %{execution_context: :live})
+
       assert Error.reason(error) == :not_configured
       assert calls(counter) == 0
     end
@@ -475,7 +568,10 @@ defmodule AshOperationsTest do
       Req.Test.stub(@stub, fn conn -> json(conn, 200, ~s({"id":"w4"})) end)
 
       assert {:ok, _} =
-               Widgets.create_widget(%{name: "w", disclosure_ref: "run-1"}, authorize?: false)
+               Widgets.create_widget(%{name: "w", disclosure_ref: "run-1"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
 
       assert_received {:gate,
                        %{
@@ -490,7 +586,10 @@ defmodule AshOperationsTest do
       counter = counting_stub(fn conn, _ -> json(conn, 200, "{}") end)
 
       assert {:error, error} =
-               Widgets.create_widget(%{name: "w", disclosure_ref: "refuse"}, authorize?: false)
+               Widgets.create_widget(%{name: "w", disclosure_ref: "refuse"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
 
       assert %Error{reason: :disclosure_refused, provider_code: "test_refusal"} =
                Error.unwrap(error)
@@ -500,7 +599,10 @@ defmodule AshOperationsTest do
 
     test "disclosure_ref is required" do
       assert {:error, %Ash.Error.Invalid{}} =
-               Widgets.create_widget(%{name: "w"}, authorize?: false)
+               Widgets.create_widget(%{name: "w"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
     end
   end
 
@@ -527,23 +629,29 @@ defmodule AshOperationsTest do
 
       assert {:ok, %{"id" => "w3"}} =
                Reconcile.find(Widgets, :create_widget, list, named("ks-abc-other.pdf"),
-                 authorize?: false
+                 authorize?: false,
+                 context: %{execution_context: :live}
                )
 
       assert :none =
                Reconcile.find(Widgets, :create_widget, list, named("ks-zzz.pdf"),
-                 authorize?: false
+                 authorize?: false,
+                 context: %{execution_context: :live}
                )
 
       assert {:many, [_, _]} =
                Reconcile.find(Widgets, :upload_widget, list, named("ks-abc.pdf"),
-                 authorize?: false
+                 authorize?: false,
+                 context: %{execution_context: :live}
                )
     end
 
     test "an operation without a reconcile read cannot be reconciled" do
       assert_raise ArgumentError, fn ->
-        Reconcile.find(Widgets, :list_widgets, %{}, & &1, authorize?: false)
+        Reconcile.find(Widgets, :list_widgets, %{}, & &1,
+          authorize?: false,
+          context: %{execution_context: :live}
+        )
       end
     end
   end
@@ -563,7 +671,12 @@ defmodule AshOperationsTest do
       on_exit(fn -> :telemetry.detach("ops-#{inspect(ref)}") end)
       Req.Test.stub(@stub, fn conn -> json(conn, 200, ~s({"id":"w1"})) end)
 
-      assert {:ok, _} = Widgets.get_widget(%{widget_id: "w-secret-id"}, authorize?: false)
+      assert {:ok, _} =
+               Widgets.get_widget(%{widget_id: "w-secret-id"},
+                 authorize?: false,
+                 context: %{execution_context: :live}
+               )
+
       assert_received {:stop, metadata}
 
       assert %{

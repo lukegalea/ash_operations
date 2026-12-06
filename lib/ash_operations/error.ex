@@ -19,11 +19,17 @@ defmodule AshOperations.Error do
   | `:ambiguous` | a non-idempotent call timed out or got a 5xx: it may have happened | reconcile, never re-send |
   | `:disclosure_refused` | the host's disclosure gate refused; nothing was sent | `provider_code` says why |
   | `:not_configured` | the transport has no credential or base URL | operations, not code |
+  | `:effect_refused` | the call is not `:live` and no `stub` is declared, or its execution context is missing, unknown or unreadable; nothing was sent | set the context where the work starts (`AshOperations.ExecutionContext`) |
+
+  An `:effect_refused` error's `provider_code` says why: `"not_live"`,
+  `"execution_context_missing"`, `"execution_context_unknown"` or
+  `"execution_context_unreadable"`. Its `execution_context` is the context, when it could be
+  read.
 
   Fields carry **no response body and no credential**: `status`,
   `provider_code` (an error *code*, never a message), `request_id` (the
   provider's id for the request, for support), `correlation_id` (the call's own id, a UUID:
-  the same one the request's telemetry carries), `retry_after_ms`.
+  the same one the request's telemetry carries), `retry_after_ms`, `execution_context`.
   """
 
   use Splode.Error,
@@ -35,7 +41,8 @@ defmodule AshOperations.Error do
       :provider_code,
       :request_id,
       :correlation_id,
-      :retry_after_ms
+      :retry_after_ms,
+      :execution_context
     ],
     class: :unknown
 
@@ -57,6 +64,7 @@ defmodule AshOperations.Error do
           | :ambiguous
           | :disclosure_refused
           | :not_configured
+          | :effect_refused
 
   @impl true
   def message(%__MODULE__{} = error) do
@@ -68,7 +76,8 @@ defmodule AshOperations.Error do
       error.provider_code && "code=#{error.provider_code}",
       error.request_id && "request_id=#{error.request_id}",
       error.correlation_id && "correlation_id=#{error.correlation_id}",
-      error.retry_after_ms && "retry_after_ms=#{error.retry_after_ms}"
+      error.retry_after_ms && "retry_after_ms=#{error.retry_after_ms}",
+      error.execution_context && "execution_context=#{error.execution_context}"
     ]
     |> Enum.reject(&(&1 in [nil, false]))
     |> Enum.join(" ")

@@ -10,6 +10,7 @@ defmodule AshOperations.Test.Widgets do
     spec "test/fixtures/acme_widgets.openapi.json"
     spec_sha256 "3691644230e72c39bd86380b12abde1059ec1e3aa855668dbc3b09c1eecd0c94"
     disclosure_gate AshOperations.Test.Gate
+    stub(AshOperations.Test.Stub)
     telemetry_prefix [:operations_test, :request]
 
     operation :list_widgets, :get, "/widgets" do
