@@ -35,6 +35,7 @@ defmodule AshOperations.Spec do
   @spec load(String.t() | {:priv, otp_app :: atom(), Path.t()}) ::
           {:ok, t()} | {:error, String.t()}
   def load({:priv, otp_app, path}), do: load(resolve({:priv, otp_app, path}))
+
   def load(path) do
     with {:ok, bytes} <- read(path),
          {:ok, doc} <- decode(path, bytes) do

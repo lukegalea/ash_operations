@@ -43,18 +43,17 @@ defmodule AshOperations.SpecLocationTest do
         spec #{@location}
         spec_sha256 "#{@sha}"
 
-        operation :list_files do
-          method :get
-          path "/files"
+        operation :list, :get, "/widgets" do
         end
       end
     end
     """
 
-    {_result, diagnostics} =
+    {declared, diagnostics} =
       Code.with_diagnostics(fn ->
         try do
-          Code.compile_string(code)
+          result = Code.compile_string(code)
+          AshOperations.Info.spec(module)
         after
           :code.purge(module)
           :code.delete(module)
@@ -64,6 +63,6 @@ defmodule AshOperations.SpecLocationTest do
     assert diagnostics == [],
            "expected a clean compile, got: #{inspect(diagnostics)}"
 
-    assert AshOperations.Info.spec(module) == {:priv, :ash_operations, "test/acme_widgets.openapi.json"}
+    assert declared == {:priv, :ash_operations, "test/acme_widgets.openapi.json"}
   end
 end
