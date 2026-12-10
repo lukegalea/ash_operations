@@ -27,14 +27,29 @@ defmodule AshOperations.Spec do
           endpoints: %{{atom(), String.t()} => %{String.t() => query_array()}}
         }
 
-  @doc "Read and index a spec file. Paths are relative to the current directory (the project root)."
-  @spec load(String.t()) :: {:ok, t()} | {:error, String.t()}
+  @doc """
+  Read and index a spec file. A string path is relative to the current
+  directory (the project root); a `{:priv, otp_app, path}` tuple names the file
+  under that application's `priv` directory, so a package can vendor its spec.
+  """
+  @spec load(String.t() | {:priv, otp_app :: atom(), Path.t()}) ::
+          {:ok, t()} | {:error, String.t()}
+  def load({:priv, otp_app, path}), do: load(resolve({:priv, otp_app, path}))
+
   def load(path) do
     with {:ok, bytes} <- read(path),
          {:ok, doc} <- decode(path, bytes) do
       {:ok, %{sha256: sha256(bytes), endpoints: endpoints(doc)}}
     end
   end
+
+  @doc """
+  The path of a spec location: a string passes through; a `{:priv, otp_app,
+  path}` tuple resolves to the file under that application's `priv` directory.
+  """
+  @spec resolve(String.t() | {:priv, atom(), Path.t()}) :: Path.t()
+  def resolve({:priv, otp_app, path}), do: Path.join(:code.priv_dir(otp_app), path)
+  def resolve(path) when is_binary(path), do: path
 
   @doc "Lowercase hex sha-256 of some bytes."
   def sha256(bytes), do: :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)

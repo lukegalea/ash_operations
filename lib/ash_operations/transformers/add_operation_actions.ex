@@ -11,7 +11,7 @@ defmodule AshOperations.Transformers.AddOperationActions do
   use Spark.Dsl.Transformer
 
   alias Ash.Resource.Builder
-  alias AshOperations.{Info, Operation, Param, Run}
+  alias AshOperations.{Info, Operation, Param, Run, Spec}
   alias Spark.Dsl.Transformer
 
   @disclosure_argument :disclosure_ref
@@ -42,7 +42,8 @@ defmodule AshOperations.Transformers.AddOperationActions do
 
   defp external_resource(dsl_state, nil), do: dsl_state
 
-  defp external_resource(dsl_state, path) do
+  defp external_resource(dsl_state, location) do
+    path = Spec.resolve(location)
     Transformer.eval(dsl_state, [], quote(do: @external_resource(unquote(path))))
   end
 
