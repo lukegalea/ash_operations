@@ -217,11 +217,13 @@ defmodule AshOperations do
         doc: "The module that performs requests: the provider's only HTTP client."
       ],
       spec: [
-        type: :string,
+        type: {:or, [:string, {:tuple, [:atom, :atom, :string]}]},
         doc: """
-        Path, relative to the project root, of the vendored OpenAPI 3.x JSON
-        document. Every operation must exist in it, and a list query param it
-        lists as an array must be declared with its `explode`.
+        Where the vendored OpenAPI 3.x JSON document lives: a path relative to
+        the project root, or a `{:priv, otp_app, path}` tuple naming the file
+        under that application's `priv` directory (a package's vendored spec).
+        Every operation must exist in it, and a list query param it lists as an
+        array must be declared with its `explode`.
         """
       ],
       spec_sha256: [
