@@ -31,6 +31,14 @@
 
 ### Added
 
+- The deliveries surface (`AshOperations.A2ui.Deliveries`) says "Choose a delivery to see it here."
+  in its detail card while no delivery is chosen, where the card drew every label with a dash. The
+  text is the label `:delivery_no_record` (gettext domain `ash_operations_surfaces`). It uses the
+  `no_record_text` option of ash_a2ui's `:detail` component (admin catalog 3.85); with an older
+  `ash_a2ui` the option is left out and the surface is drawn as before
+  (`AshOperations.A2ui.no_record_text?/0`). The basic catalog is unchanged. The locked `ash_a2ui`
+  moves to a commit that has the option.
+
 - A call names itself. `meta.correlation_id` (a UUID per call, beside `meta.call` and never taken
   from it) is on the request's telemetry (`:start`, `:stop`, `:exception`) and in a new
   `AshOperations.Error` field `correlation_id`, on every error the call returns, including the

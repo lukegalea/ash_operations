@@ -21,6 +21,11 @@ msgstr ""
 msgid "Deliveries per provider and verdict"
 msgstr ""
 
+#: lib/ash_operations/surfaces/labels.ex:40
+#, elixir-autogen, elixir-format
+msgid "Choose a delivery to see it here."
+msgstr ""
+
 #: lib/ash_operations/surfaces/labels.ex:39
 #, elixir-autogen, elixir-format
 msgid "Deliveries the providers send appear here."

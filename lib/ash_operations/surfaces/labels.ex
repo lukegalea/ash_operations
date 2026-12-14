@@ -15,6 +15,7 @@ defmodule AshOperations.Surfaces.Labels do
           :deliveries_title
           | :deliveries_empty_title
           | :deliveries_empty_message
+          | :delivery_no_record
           | :provider
           | :endpoint
           | :dedup_key
@@ -35,6 +36,8 @@ defmodule AshOperations.Surfaces.Labels do
 
   def text(:deliveries_empty_message),
     do: dgettext(@domain, "Deliveries the providers send appear here.")
+
+  def text(:delivery_no_record), do: dgettext(@domain, "Choose a delivery to see it here.")
 
   def text(:provider), do: dgettext(@domain, "Provider")
   def text(:endpoint), do: dgettext(@domain, "Endpoint")
