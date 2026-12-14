@@ -27,6 +27,16 @@ defmodule AshOperations.A2ui do
   @spec available?() :: boolean()
   def available?, do: Code.ensure_loaded?(AshA2ui.Standalone)
 
+  @doc """
+  Whether the installed `ash_a2ui` knows the `no_record_text` option of a detail component (admin
+  catalog 3.85). A surface says what an empty record panel is for only when it does; an older
+  `ash_a2ui` would refuse the option, so the surface is declared without it there.
+  """
+  @spec no_record_text?() :: boolean()
+  def no_record_text? do
+    available?() and Map.has_key?(struct(AshA2ui.Component), :no_record_text)
+  end
+
   @doc false
   @spec ensure_available!(module()) :: :ok
   def ensure_available!(surface) do

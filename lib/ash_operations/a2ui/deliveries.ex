@@ -37,6 +37,15 @@ defmodule AshOperations.A2ui.Deliveries do
 
   alias AshOperations.Surfaces.Labels
 
+  # The detail card says what it is for while no delivery is chosen, where the installed ash_a2ui
+  # knows how to (`AshOperations.A2ui.no_record_text?/0`); an older one has no such option.
+  @doc false
+  @spec no_record_text_options(boolean()) :: [Macro.t()]
+  def no_record_text_options(true),
+    do: [quote(do: no_record_text(unquote(Labels.text(:delivery_no_record))))]
+
+  def no_record_text_options(false), do: []
+
   defmacro __using__(opts) do
     AshOperations.A2ui.ensure_available!(__MODULE__)
 
@@ -44,6 +53,8 @@ defmodule AshOperations.A2ui.Deliveries do
     surface_id = Keyword.get(opts, :surface_id, "operations_deliveries")
     title = Keyword.get_lazy(opts, :title, fn -> Labels.text(:deliveries_title) end)
     reconcile = Keyword.get(opts, :reconcile_action)
+
+    no_record_text = no_record_text_options(AshOperations.A2ui.no_record_text?())
 
     fields = [:provider, :event_type, :signature_verdict, :state, :subject_id, :received_at]
 
@@ -114,6 +125,7 @@ defmodule AshOperations.A2ui.Deliveries do
 
         component :detail, :delivery_detail do
           context :delivery
+          unquote_splicing(no_record_text)
 
           fields [
             :provider,
