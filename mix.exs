@@ -84,6 +84,8 @@ defmodule AshOperations.MixProject do
 
     a2ui ++
       [
+        # Test-only: the static checks behind test/serial_files_guard_test.exs.
+        {:scoped_env, github: "lukegalea/scoped_env", tag: "v0.1.0", only: :test, runtime: false},
         {:ash, "~> 3.39"},
         {:spark, "~> 2.7"},
         {:splode, "~> 0.3"},
