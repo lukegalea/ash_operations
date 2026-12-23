@@ -1,0 +1,87 @@
+{
+  "status": {
+    "stage": "early",
+    "note": "Git only. The v0.1.0 tag is behind main, and the execution context change there is breaking."
+  },
+  "spectrum": {
+    "rung": "schema",
+    "note": "Operations, params and a pinned API description are declared and checked at compile time. A fixed table decides what is retried."
+  },
+  "links": {
+    "domain_map": "https://github.com/lukegalea/ash_enterprise/blob/main/docs/DOMAIN-MAP.md",
+    "spectrum": "https://github.com/lukegalea/ash_enterprise/blob/main/docs/manifesto/08-models-observe-declarations-decide.md#the-spectrum"
+  },
+  "works_with": [
+    {
+      "package": "ash_a2ui",
+      "enables": "A table, detail and report screen over the webhooks you received.",
+      "evidence": "lib/ash_operations/a2ui/deliveries.ex"
+    },
+    {
+      "package": "ash_operations_github",
+      "enables": "Ready-made declarations for reading GitHub repository rules and branch protection.",
+      "evidence": "lib/ash_operations.ex"
+    },
+    {
+      "package": "ash_compliance",
+      "enables": "Evidence collected from a provider through the same declared, policy-checked calls.",
+      "evidence": "lib/ash_operations.ex"
+    },
+    {
+      "package": "igniter",
+      "enables": "An install task that adds the formatter entry and an example provider.",
+      "evidence": "lib/mix/tasks/ash_operations.install.ex"
+    }
+  ],
+  "surfaces": [
+    {
+      "name": "`operations` section",
+      "kind": "DSL on a resource: one generic action per operation",
+      "evidence": "lib/ash_operations.ex"
+    },
+    {
+      "name": "`use AshOperations.Http`",
+      "kind": "behaviour: the provider's only HTTP client",
+      "evidence": "lib/ash_operations/http.ex"
+    },
+    {
+      "name": "`AshOperations.DisclosureGate`",
+      "kind": "behaviour: your say before classified data is sent",
+      "evidence": "lib/ash_operations/disclosure_gate.ex"
+    },
+    {
+      "name": "`AshOperations.Reconcile`",
+      "kind": "function: find what an ambiguous call may have created",
+      "evidence": "lib/ash_operations/reconcile.ex"
+    },
+    {
+      "name": "`AshOperations.Webhook.Ingress`",
+      "kind": "plug: verifies a provider's webhook and hands it to you",
+      "evidence": "lib/ash_operations/webhook/ingress.ex"
+    },
+    {
+      "name": "`AshOperations.SignedLink`",
+      "kind": "function: fetch a signed storage link with no credentials",
+      "evidence": "lib/ash_operations/signed_link.ex"
+    },
+    {
+      "name": "`AshOperations.Resources.Delivery`",
+      "kind": "macro: the received-webhook record on your resource",
+      "evidence": "lib/ash_operations/resources/delivery.ex"
+    },
+    {
+      "name": "`AshOperations.A2ui.Deliveries`",
+      "kind": "optional ash_a2ui surface over that record",
+      "evidence": "lib/ash_operations/a2ui/deliveries.ex"
+    }
+  ],
+  "example": "test/ash_operations_test.exs",
+  "limits": [
+    "It ships no provider declarations. You write them, or use a package that does.",
+    "It never re-sends a non-idempotent call, and it does not resolve an ambiguous one by itself.",
+    "It runs no jobs. Snoozing, retrying later and de-duplicating webhooks are your code.",
+    "A live call needs `context: %{execution_context: :live}`; anything else is stubbed or refused.",
+    "A disclosure gate is yours to write. The library only asks it.",
+    "The vendored API description must be OpenAPI 3.x as JSON."
+  ]
+}

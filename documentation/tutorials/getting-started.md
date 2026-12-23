@@ -1,13 +1,13 @@
 # Getting started
 
 This guide declares two operations of a fictional provider, "Acme", on an Ash resource and calls
-them. For every option, see the [DSL reference](dsl-ashoperations.html).
+them. For every option, see the [DSL reference](../dsls/DSL-AshOperations.md).
 
 ## 1. Install
 
 ```elixir
 def deps do
-  [{:ash_operations, github: "lukegalea/ash_operations", tag: "v0.1.0"}]
+  [{:ash_operations, github: "lukegalea/ash_operations", ref: "11e18d701e64cb4c91fa0f51625ffbadad4dba52"}]
 end
 ```
 
@@ -18,7 +18,7 @@ Add the DSL to your formatter so it formats without parentheses:
 [import_deps: [:ash, :ash_operations]]
 ```
 
-With Igniter installed, `mix igniter.install ash_operations` does this and adds a commented
+With Igniter installed, `mix ash_operations.install` does this and adds a commented
 provider skeleton.
 
 ## 2. Write the transport
@@ -84,7 +84,7 @@ A `POST` is not idempotent, so it must name the read that finds what it may have
 ## 5. Call them
 
 ```elixir
-{:ok, body} =
+result =
   Acme.Widgets.create_widget(%{name: "sprocket"},
     actor: actor,
     context: %{execution_context: :live}
@@ -100,15 +100,17 @@ request alone, or refused when there is none (`AshOperations.ExecutionContext`).
 reason with `AshOperations.Error.reason/1`:
 
 ```elixir
-case AshOperations.Error.reason(error) do
-  :ambiguous ->
-    AshOperations.Reconcile.find(Acme.Widgets, :create_widget, %{name_contains: "sprocket"}, & &1["data"],
-      actor: actor,
-      context: %{execution_context: :live}
-    )
+with {:error, error} <- result do
+  case AshOperations.Error.reason(error) do
+    :ambiguous ->
+      AshOperations.Reconcile.find(Acme.Widgets, :create_widget, %{name_contains: "sprocket"}, & &1["data"],
+        actor: actor,
+        context: %{execution_context: :live}
+      )
 
-  :rate_limited -> :snooze
-  _ -> :fail
+    :rate_limited -> :snooze
+    _ -> :fail
+  end
 end
 ```
 
