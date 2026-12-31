@@ -9,6 +9,9 @@ declaring anything.
 
 ## Declaring operations
 
+- `mix ash_operations.install` adds `:ash_operations` to `import_deps` in `.formatter.exs` and
+  writes a commented example, `lib/<app>/operations/example_provider.ex`. Delete the example once
+  you have a provider of your own.
 - Every operation needs a method, a path and its params. `{placeholder}` path segments need an
   `in: :path` param, and the reverse.
 - `in: :body` params need `request :json`; `in: :part` params need `request :multipart`; a `get`

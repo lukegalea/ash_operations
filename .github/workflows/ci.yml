@@ -45,6 +45,8 @@ jobs:
       MIX_ENV: test
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the usage rules check compares with the base branch
       - uses: erlef/setup-beam@v1
         with:
           otp-version: ${{ matrix.otp }}
@@ -59,6 +61,10 @@ jobs:
       - run: mix deps.get
       - run: mix deps.unlock --check-unused
       - run: mix format --check-formatted
+      # A module or task the usage rules name must exist, and a change to what lib/
+      # offers its callers comes with a change to usage-rules.md, or a commit
+      # trailer saying why not. A copy of lukegalea/ci-kit usage-rules-check: fix it there.
+      - run: scripts/check-usage-rules
       - run: mix compile --warnings-as-errors
       - run: mix test
       - run: mix credo --strict
